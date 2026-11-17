@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Paciente, Profissional, FaseAcompanhamento, FuncaoProfissional } from '../types';
+import { Paciente, Profissional, FaseAcompanhamento } from '../types';
 import { api } from '../services/api';
-import { X, Activity, Clock, Syringe, Smile, Baby, AlertCircle } from 'lucide-react';
+import { X, Activity, Clock, Syringe, Smile, Baby, AlertCircle, Check } from 'lucide-react';
 
 interface NovoRegistroModalProps {
   isOpen: boolean;
@@ -80,7 +80,7 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
     setLoading(true);
 
     try {
-      if (!pacienteId) throw new Error('Selecione uma paciente.');
+      if (!pacienteId) throw new Error('Selecione um paciente para registrar o evento.');
 
       if (tab === 'visita') {
         await api.createVisita({
@@ -138,90 +138,104 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header Modal */}
-        <div className="p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-b border-slate-700 bg-slate-900/60 flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-base text-slate-900">Registro de Movimentação Clínica</h3>
-            <p className="text-xs text-slate-500">Alimenta o histórico longitudinal e o motor da Nota C3</p>
+            <h3 className="font-bold text-base text-white">Registro de Movimentação Clínica</h3>
+            <p className="text-xs text-slate-400">Alimenta o prontuário e o acompanhamento da APS</p>
           </div>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white rounded-lg">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Abas de Tipos de Movimentações */}
-        <div className="flex border-b border-slate-200 bg-slate-100/60 p-1">
+        <div className="flex border-b border-slate-700 bg-slate-900 p-1.5 gap-1 overflow-x-auto">
           <button
             type="button"
             onClick={() => setTab('visita')}
-            className={`flex-1 py-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1 ${
-              tab === 'visita' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`flex-1 py-2 px-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+              tab === 'visita'
+                ? 'bg-slate-800 text-teal-300 border border-slate-700'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
-            <Clock className="w-3.5 h-3.5 text-emerald-600" />
-            Visita
+            <Clock className="w-3.5 h-3.5 text-teal-400" />
+            <span>Visita</span>
           </button>
+
           <button
             type="button"
             onClick={() => setTab('consulta')}
-            className={`flex-1 py-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1 ${
-              tab === 'consulta' ? 'bg-white text-sky-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`flex-1 py-2 px-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+              tab === 'consulta'
+                ? 'bg-slate-800 text-indigo-300 border border-slate-700'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
-            <Activity className="w-3.5 h-3.5 text-sky-600" />
-            Consulta
+            <Activity className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Consulta</span>
           </button>
+
           <button
             type="button"
             onClick={() => setTab('vacina')}
-            className={`flex-1 py-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1 ${
-              tab === 'vacina' ? 'bg-white text-indigo-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`flex-1 py-2 px-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+              tab === 'vacina'
+                ? 'bg-slate-800 text-purple-300 border border-slate-700'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
-            <Syringe className="w-3.5 h-3.5 text-indigo-600" />
-            Vacina
+            <Syringe className="w-3.5 h-3.5 text-purple-400" />
+            <span>Vacina</span>
           </button>
+
           <button
             type="button"
             onClick={() => setTab('odonto')}
-            className={`flex-1 py-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1 ${
-              tab === 'odonto' ? 'bg-white text-amber-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`flex-1 py-2 px-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+              tab === 'odonto'
+                ? 'bg-slate-800 text-amber-300 border border-slate-700'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
-            <Smile className="w-3.5 h-3.5 text-amber-600" />
-            Odonto
+            <Smile className="w-3.5 h-3.5 text-amber-400" />
+            <span>Odonto</span>
           </button>
+
           <button
             type="button"
             onClick={() => setTab('parto')}
-            className={`flex-1 py-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1 ${
-              tab === 'parto' ? 'bg-white text-purple-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`flex-1 py-2 px-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+              tab === 'parto'
+                ? 'bg-slate-800 text-pink-300 border border-slate-700'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
-            <Baby className="w-3.5 h-3.5 text-purple-600" />
-            Parto
+            <Baby className="w-3.5 h-3.5 text-pink-400" />
+            <span>Parto</span>
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="p-5 space-y-3.5 text-xs">
           {erro && (
-            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <div className="p-3 bg-red-950/90 border border-red-700 text-red-200 rounded-xl flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
               <span>{erro}</span>
             </div>
           )}
 
           <div>
-            <label className="block font-bold text-slate-700 uppercase mb-1">Paciente *</label>
+            <label className="block text-slate-300 font-semibold uppercase mb-1">Paciente *</label>
             <select
               value={pacienteId}
               onChange={(e) => setPacienteId(e.target.value)}
               required
-              className="w-full p-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-hidden"
+              className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
             >
-              <option value="">Selecione a paciente...</option>
+              <option value="">Selecione a gestante ou puérpera...</option>
               {pacientes.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nome} ({p.status} - CPF: {p.cpf})
@@ -230,28 +244,28 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Data do Evento *</label>
+              <label className="block text-slate-300 font-semibold uppercase mb-1">Data do Evento *</label>
               <input
                 type="date"
                 required
                 value={dataEvento}
                 onChange={(e) => setDataEvento(e.target.value)}
-                className="w-full p-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-hidden"
+                className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
               />
             </div>
 
             {tab !== 'vacina' && tab !== 'parto' && (
               <div>
-                <label className="block font-bold text-slate-700 uppercase mb-1">
+                <label className="block text-slate-300 font-semibold uppercase mb-1">
                   Profissional Atendente *
                 </label>
                 <select
                   value={profissionalId}
                   onChange={(e) => setProfissionalId(e.target.value)}
                   required
-                  className="w-full p-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-hidden"
+                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
                 >
                   {profissionais.map((prof) => (
                     <option key={prof.id} value={prof.id}>
@@ -265,27 +279,29 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
 
           {(tab === 'visita' || tab === 'consulta') && (
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">
+              <label className="block text-slate-300 font-semibold uppercase mb-1">
                 Fase do Acompanhamento *
               </label>
               <div className="flex gap-4">
-                <label className="flex items-center gap-1.5 cursor-pointer">
+                <label className="flex items-center gap-1.5 cursor-pointer text-slate-300">
                   <input
                     type="radio"
                     name="fase"
                     value="GESTANTE"
                     checked={fase === 'GESTANTE'}
                     onChange={() => setFase('GESTANTE')}
+                    className="text-indigo-600 bg-slate-900 border-slate-700"
                   />
                   <span>Gestação</span>
                 </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
+                <label className="flex items-center gap-1.5 cursor-pointer text-slate-300">
                   <input
                     type="radio"
                     name="fase"
                     value="PUERPERA"
                     checked={fase === 'PUERPERA'}
                     onChange={() => setFase('PUERPERA')}
+                    className="text-indigo-600 bg-slate-900 border-slate-700"
                   />
                   <span>Puerpério</span>
                 </label>
@@ -295,41 +311,41 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
 
           {/* Campos específicos de Consulta */}
           {tab === 'consulta' && (
-            <div className="space-y-3 bg-sky-50/60 p-3 rounded-xl border border-sky-200">
-              <p className="font-bold text-sky-900 text-[11px] uppercase">
-                Aferições Clínicas (Requisito Nota C3)
+            <div className="space-y-2 bg-slate-900 p-3 rounded-xl border border-slate-700">
+              <p className="font-bold text-teal-400 text-[11px] uppercase">
+                Aferições Simultâneas (Requisito Nota C3)
               </p>
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">PA (mmHg) *</label>
+                  <label className="block text-slate-400 mb-1">PA (mmHg) *</label>
                   <input
                     type="text"
                     required
                     placeholder="120/80"
                     value={pressaoArterial}
                     onChange={(e) => setPressaoArterial(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded-md"
+                    className="w-full px-2 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Peso (kg) *</label>
+                  <label className="block text-slate-400 mb-1">Peso (kg) *</label>
                   <input
                     type="number"
                     step="0.1"
                     required
                     value={pesoKg}
                     onChange={(e) => setPesoKg(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded-md"
+                    className="w-full px-2 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Altura (cm) *</label>
+                  <label className="block text-slate-400 mb-1">Altura (cm) *</label>
                   <input
                     type="number"
                     required
                     value={alturaCm}
                     onChange={(e) => setAlturaCm(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded-md"
+                    className="w-full px-2 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white"
                   />
                 </div>
               </div>
@@ -338,13 +354,13 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
 
           {/* Campos específicos de Vacina */}
           {tab === 'vacina' && (
-            <div className="grid grid-cols-2 gap-3 bg-indigo-50/60 p-3 rounded-xl border border-indigo-200">
+            <div className="grid grid-cols-2 gap-3 bg-slate-900 p-3 rounded-xl border border-slate-700">
               <div>
-                <label className="block font-bold text-indigo-900 mb-1">Imunizante *</label>
+                <label className="block text-purple-300 mb-1 font-semibold">Imunizante *</label>
                 <select
                   value={vacinaNomeTipo}
                   onChange={(e) => setVacinaNomeTipo(e.target.value)}
-                  className="w-full p-2 border border-slate-300 rounded-md bg-white"
+                  className="w-full px-2.5 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white"
                 >
                   <option value="dTpa">dTpa (Tríplice bacteriana acelular)</option>
                   <option value="VSR">VSR (Vírus Sincicial Respiratório)</option>
@@ -353,13 +369,13 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block font-bold text-indigo-900 mb-1">Dose *</label>
+                <label className="block text-purple-300 mb-1 font-semibold">Dose *</label>
                 <input
                   type="number"
                   min="1"
                   value={dose}
                   onChange={(e) => setDose(e.target.value)}
-                  className="w-full p-2 border border-slate-300 rounded-md bg-white"
+                  className="w-full px-2.5 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white"
                 />
               </div>
             </div>
@@ -367,39 +383,39 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
 
           {/* Campos de Parto */}
           {tab === 'parto' && (
-            <div className="space-y-3 bg-purple-50/60 p-3 rounded-xl border border-purple-200">
-              <p className="font-bold text-purple-900 text-[11px] uppercase">
+            <div className="space-y-3 bg-slate-900 p-3 rounded-xl border border-slate-700">
+              <p className="font-bold text-pink-400 text-[11px] uppercase">
                 Registro de Nascimento do Bebê (Opcional)
               </p>
               <div>
-                <label className="block font-bold text-slate-600 mb-1">Nome do Bebê</label>
+                <label className="block text-slate-400 mb-1">Nome do Bebê</label>
                 <input
                   type="text"
                   placeholder="Ex: Gabriel Silva"
                   value={nomeBebe}
                   onChange={(e) => setNomeBebe(e.target.value)}
-                  className="w-full p-2 border border-slate-300 rounded-md bg-white"
+                  className="w-full px-2.5 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Sexo</label>
+                  <label className="block text-slate-400 mb-1">Sexo</label>
                   <select
                     value={sexoBebe}
                     onChange={(e) => setSexoBebe(e.target.value as 'M' | 'F')}
-                    className="w-full p-2 border border-slate-300 rounded-md bg-white"
+                    className="w-full px-2.5 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white"
                   >
                     <option value="M">Masculino</option>
                     <option value="F">Feminino</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Peso ao Nascer (g)</label>
+                  <label className="block text-slate-400 mb-1">Peso ao Nascer (g)</label>
                   <input
                     type="number"
                     value={pesoBebe}
                     onChange={(e) => setPesoBebe(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded-md bg-white"
+                    className="w-full px-2.5 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white"
                   />
                 </div>
               </div>
@@ -409,31 +425,32 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
           {/* Observações */}
           {tab !== 'vacina' && (
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Observações</label>
+              <label className="block text-slate-300 font-semibold uppercase mb-1">Observações de Campo</label>
               <textarea
                 rows={2}
-                placeholder="Anotações de campo, orientações dadas à paciente..."
+                placeholder="Anotações de campo, orientações dadas..."
                 value={observacoes}
                 onChange={(e) => setObservacoes(e.target.value)}
-                className="w-full p-2 border border-slate-300 rounded-lg"
+                className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white"
               />
             </div>
           )}
 
-          <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+          <div className="pt-3 border-t border-slate-700 flex justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
+              className="px-4 py-2 text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 font-semibold rounded-xl border border-slate-700 transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm"
+              className="px-5 py-2 text-white bg-indigo-600 hover:bg-indigo-500 font-bold rounded-xl shadow-md transition-colors flex items-center gap-1.5"
             >
-              {loading ? 'Salvando...' : 'Salvar Registro'}
+              <Check className="w-3.5 h-3.5" />
+              <span>{loading ? 'Salvando...' : 'Salvar Registro'}</span>
             </button>
           </div>
         </form>
