@@ -3,7 +3,38 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-800;
+    @apply bg-slate-900 text-slate-100 antialiased min-h-screen font-sans;
+    background-color: #0f172a;
+    color: #f8fafc;
+  }
+
+  /* Inputs e selects nativos consistentes */
+  input, select, textarea {
+    @apply bg-slate-800 text-slate-100 border border-slate-700 rounded-lg text-sm transition-colors;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    @apply outline-none ring-2 ring-indigo-500 border-indigo-500;
+  }
+
+  /* Scrollbar sutil para listas */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0f172a;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #475569;
   }
 }

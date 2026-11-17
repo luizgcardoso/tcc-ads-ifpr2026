@@ -1,0 +1,21 @@
+{
+  "name": "Sistema Cegonha - Apoio ACS",
+  "short_name": "Cegonha",
+  "description": "Sistema de apoio ao acompanhamento de gestantes e puérperas na Atenção Primária à Saúde (ESF/SUS)",
+  "start_url": "/",
+  "id": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "512x512 192x192 128x128 64x64",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["medical", "health", "productivity"]
+}
