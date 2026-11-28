@@ -1,22 +1,29 @@
-import React, { useState } from 'react';
-import { FuncaoProfissional } from '../types';
+import React, { useState, useEffect } from 'react';
+import { FuncaoProfissional, Profissional } from '../types';
 import { api } from '../services/api';
-import { ArrowLeft, ArrowRight, Check, X, AlertCircle, UserCheck } from 'lucide-react';
+import { formatarCPF, obterHojeYYYYMMDD } from '../utils/formatters';
+import { ArrowRight, Check, X, AlertCircle } from 'lucide-react';
 
 interface WizardNovoProfissionalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (profissionalSalvo?: Profissional) => void;
+  profissionalParaEditar?: Profissional | null;
+  forcarFuncaoAcs?: boolean;
 }
 
 export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  profissionalParaEditar,
+  forcarFuncaoAcs = false,
 }) => {
   const [pagina, setPagina] = useState<1 | 2 | 3>(1);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  const hoje = obterHojeYYYYMMDD();
 
   // Página 1: Dados Gerais
   const [nome, setNome] = useState('');
@@ -39,26 +46,38 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
   const [funcao, setFuncao] = useState<FuncaoProfissional>('ACS');
   const [equipe, setEquipe] = useState('ESF Microárea 01');
 
-  if (!isOpen) return null;
-
-  const handleCpfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let v = e.target.value.replace(/\D/g, '');
-    if (v.length > 11) v = v.slice(0, 11);
-    if (v.length > 9) {
-      v = `${v.slice(0, 3)}.${v.slice(3, 6)}.${v.slice(6, 9)}-${v.slice(9)}`;
-    } else if (v.length > 6) {
-      v = `${v.slice(0, 3)}.${v.slice(3, 6)}.${v.slice(6)}`;
-    } else if (v.length > 3) {
-      v = `${v.slice(0, 3)}.${v.slice(3)}`;
+  useEffect(() => {
+    if (isOpen) {
+      setPagina(1);
+      setErro(null);
+      if (profissionalParaEditar) {
+        setNome(profissionalParaEditar.nome);
+        setCpf(formatarCPF(profissionalParaEditar.cpf));
+        setFuncao(profissionalParaEditar.funcao);
+      } else {
+        setNome('');
+        setCpf('');
+        setNascimento('');
+        setFuncao(forcarFuncaoAcs ? 'ACS' : 'ACS');
+      }
     }
-    setCpf(v);
-  };
+  }, [isOpen, profissionalParaEditar, forcarFuncaoAcs]);
+
+  if (!isOpen) return null;
 
   const proximaPagina = () => {
     setErro(null);
     if (pagina === 1) {
-      if (!nome.trim() || !cpf.trim()) {
-        setErro('Preencha o nome completo e CPF do profissional.');
+      if (!nome.trim() || nome.trim().length < 3) {
+        setErro('Informe o nome completo (mínimo 3 caracteres).');
+        return;
+      }
+      if (cpf.replace(/\D/g, '').length !== 11) {
+        setErro('Informe os 11 dígitos do CPF.');
+        return;
+      }
+      if (nascimento && nascimento > hoje) {
+        setErro('A data de nascimento não pode ser maior que a data atual.');
         return;
       }
     }
@@ -72,99 +91,124 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
 
   const handleSalvar = async () => {
     setErro(null);
+    if (nascimento && nascimento > hoje) {
+      setErro('A data de nascimento não pode ser maior que a data atual.');
+      return;
+    }
+
     setLoading(true);
-
     try {
-      await api.createProfissional({
-        nome,
-        cpf,
-        funcao,
-      });
+      let resultado: Profissional;
+      if (profissionalParaEditar) {
+        resultado = await api.updateProfissional(profissionalParaEditar.id, {
+          nome,
+          cpf,
+          funcao,
+        });
+      } else {
+        resultado = await api.createProfissional({
+          nome,
+          cpf,
+          funcao,
+          ...(nascimento ? { dataNascimento: nascimento } : {}),
+        });
+      }
 
-      onSuccess();
+      onSuccess(resultado);
       onClose();
     } catch (err: any) {
-      setErro(err.message || 'Erro ao cadastrar profissional.');
+      setErro(err.message || 'Erro ao salvar profissional.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        {/* Header do Wizard (Wireframe Whimsical) */}
-        <div className="p-5 border-b border-slate-700 flex items-center justify-between bg-slate-900/60">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-slate-900/60">
           <div>
-            <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">
+            <span className="text-[10px] font-bold text-[#1351b4] dark:text-indigo-400 uppercase tracking-wider">
               {pagina === 1 ? 'dados gerais' : pagina === 2 ? 'endereço' : 'especificidades'}
             </span>
-            <h2 className="text-lg font-bold text-white">Novo Profissional</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {profissionalParaEditar ? 'Alterar Profissional' : 'Novo Profissional'}
+            </h2>
           </div>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white rounded-lg">
+          <button
+            onClick={onClose}
+            className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-lg"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Indicador de Página (Página X/3) */}
-        <div className="px-5 py-2.5 bg-slate-900 border-b border-slate-700/80 flex items-center justify-between text-xs">
-          <span className="text-slate-400 font-medium">Etapa do Cadastro</span>
-          <span className="text-indigo-400 font-bold">Página {pagina} / 3</span>
+        <div className="px-5 py-2.5 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700/80 flex items-center justify-between text-xs">
+          <span className="text-slate-600 dark:text-slate-400 font-medium">Etapa do Cadastro</span>
+          <span className="text-[#1351b4] dark:text-indigo-400 font-bold">Página {pagina} / 3</span>
         </div>
 
-        {/* Conteúdo do Formulário */}
-        <div className="p-6 space-y-4 text-xs">
+        <div className="p-5 sm:p-6 space-y-4 text-xs">
           {erro && (
-            <div className="p-3 bg-red-950/90 border border-red-700 text-red-200 rounded-xl flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+            <div className="p-3 bg-red-50 dark:bg-red-950/90 border border-red-300 dark:border-red-700 text-red-800 dark:text-red-200 rounded-xl flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
               <span>{erro}</span>
             </div>
           )}
 
-          {/* PÁGINA 1: Dados Gerais */}
           {pagina === 1 && (
-            <div className="space-y-3.5 animate-in fade-in duration-150">
+            <div className="space-y-3.5">
               <div>
-                <label className="block text-slate-300 font-semibold uppercase mb-1">Nome Completo *</label>
+                <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                  Nome Completo *
+                </label>
                 <input
                   type="text"
                   required
                   placeholder="Nome do profissional de saúde"
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                  className="w-full px-3 py-2.5"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 font-semibold uppercase mb-1">CPF (com validação) *</label>
+                <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                  CPF (com validação) *
+                </label>
                 <input
                   type="text"
+                  inputMode="numeric"
                   required
                   placeholder="000.000.000-00"
                   value={cpf}
-                  onChange={handleCpfChange}
-                  className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                  onChange={(e) => setCpf(formatarCPF(e.target.value))}
+                  className="w-full px-3 py-2.5"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">Nascimento</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    Nascimento
+                  </label>
                   <input
                     type="date"
+                    max={hoje}
                     value={nascimento}
                     onChange={(e) => setNascimento(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">Sexo</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    Sexo
+                  </label>
                   <select
                     value={sexo}
                     onChange={(e) => setSexo(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   >
                     <option value="Feminino">Feminino</option>
                     <option value="Masculino">Masculino</option>
@@ -175,11 +219,13 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">Estado Civil</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    Estado Civil
+                  </label>
                   <select
                     value={estadoCivil}
                     onChange={(e) => setEstadoCivil(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   >
                     <option value="Solteira(o)">Solteira(o)</option>
                     <option value="Casada(o)">Casada(o)</option>
@@ -189,76 +235,87 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">Nacionalidade</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    Nacionalidade
+                  </label>
                   <input
                     type="text"
                     value={nacionalidade}
                     onChange={(e) => setNacionalidade(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   />
                 </div>
               </div>
             </div>
           )}
 
-          {/* PÁGINA 2: Endereço */}
           {pagina === 2 && (
-            <div className="space-y-3.5 animate-in fade-in duration-150">
+            <div className="space-y-3.5">
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-1">
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">CEP</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    CEP
+                  </label>
                   <input
                     type="text"
                     placeholder="87500-000"
                     value={cep}
                     onChange={(e) => setCep(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   />
                 </div>
 
                 <div className="col-span-2">
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">Logradouro</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    Logradouro
+                  </label>
                   <input
                     type="text"
                     placeholder="Rua / Avenida..."
                     value={logradouro}
                     onChange={(e) => setLogradouro(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">Número Residencial</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    Número
+                  </label>
                   <input
                     type="text"
                     placeholder="123"
                     value={numero}
                     onChange={(e) => setNumero(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">Complemento</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    Complemento
+                  </label>
                   <input
                     type="text"
                     placeholder="Apto, Casa..."
                     value={complemento}
                     onChange={(e) => setComplemento(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-1">
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">UF</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    UF
+                  </label>
                   <select
                     value={uf}
                     onChange={(e) => setUf(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   >
                     <option value="PR">PR</option>
                     <option value="SP">SP</option>
@@ -268,38 +325,44 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
                 </div>
 
                 <div className="col-span-2">
-                  <label className="block text-slate-300 font-semibold uppercase mb-1">Cidade</label>
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                    Cidade
+                  </label>
                   <input
                     type="text"
                     value={cidade}
                     onChange={(e) => setCidade(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                    className="w-full px-3 py-2.5"
                   />
                 </div>
               </div>
             </div>
           )}
 
-          {/* PÁGINA 3: Especificidades */}
           {pagina === 3 && (
-            <div className="space-y-3.5 animate-in fade-in duration-150">
+            <div className="space-y-3.5">
               <div>
-                <label className="block text-slate-300 font-semibold uppercase mb-1">Matrícula</label>
+                <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                  Matrícula
+                </label>
                 <input
                   type="text"
                   placeholder="Ex: 84920"
                   value={matricula}
                   onChange={(e) => setMatricula(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                  className="w-full px-3 py-2.5"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 font-semibold uppercase mb-1">Função na Equipe *</label>
+                <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                  Função na Equipe *
+                </label>
                 <select
                   value={funcao}
+                  disabled={forcarFuncaoAcs}
                   onChange={(e) => setFuncao(e.target.value as any)}
-                  className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                  className="w-full px-3 py-2.5"
                 >
                   <option value="ACS">ACS - Agente Comunitária de Saúde</option>
                   <option value="MEDICO">Médico(a) de Família</option>
@@ -309,25 +372,26 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-300 font-semibold uppercase mb-1">Equipe ESF</label>
+                <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                  Equipe ESF
+                </label>
                 <input
                   type="text"
                   placeholder="Ex: Microárea 01 - UBS Central"
                   value={equipe}
                   onChange={(e) => setEquipe(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white focus:border-indigo-500"
+                  className="w-full px-3 py-2.5"
                 />
               </div>
             </div>
           )}
         </div>
 
-        {/* Rodapé com Navegação do Wizard (Cancelar / Próximo / Salvar) */}
-        <div className="p-4 border-t border-slate-700 bg-slate-900/60 flex items-center justify-between">
+        <div className="p-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between">
           <button
             type="button"
             onClick={pagina === 1 ? onClose : paginaAnterior}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-xl border border-slate-700 transition-colors"
+            className="px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl border border-slate-300 dark:border-slate-700 transition-colors"
           >
             {pagina === 1 ? 'Cancelar' : 'Anterior'}
           </button>
@@ -336,7 +400,7 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
             <button
               type="button"
               onClick={proximaPagina}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl shadow-md transition-colors flex items-center gap-1.5"
+              className="px-4 py-2 bg-[#1351b4] hover:bg-[#0c326f] text-white font-semibold text-xs rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
             >
               <span>Próximo</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -346,7 +410,7 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
               type="button"
               disabled={loading}
               onClick={handleSalvar}
-              className="px-5 py-2 bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs rounded-xl shadow-md transition-colors flex items-center gap-1.5"
+              className="px-5 py-2 bg-[#168821] hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{loading ? 'Salvando...' : 'Salvar'}</span>

@@ -15,6 +15,17 @@ export const api = {
     return res.json();
   },
 
+  async loginAcs(cpf: string): Promise<{ profissional: Profissional }> {
+    const res = await fetch(`${API_BASE}/profissionais/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cpf }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Erro ao autenticar profissional ACS');
+    return json;
+  },
+
   async getProfissionais(funcao?: FuncaoProfissional): Promise<Profissional[]> {
     const url = funcao ? `${API_BASE}/profissionais?funcao=${funcao}` : `${API_BASE}/profissionais`;
     const res = await fetch(url);
@@ -22,7 +33,12 @@ export const api = {
     return res.json();
   },
 
-  async createProfissional(data: { nome: string; cpf: string; funcao: FuncaoProfissional }) {
+  async createProfissional(data: {
+    nome: string;
+    cpf: string;
+    funcao: FuncaoProfissional;
+    dataNascimento?: string;
+  }) {
     const res = await fetch(`${API_BASE}/profissionais`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -30,6 +46,29 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Erro ao cadastrar profissional');
+    return json;
+  },
+
+  async updateProfissional(
+    id: string,
+    data: { nome?: string; cpf?: string; funcao?: FuncaoProfissional }
+  ) {
+    const res = await fetch(`${API_BASE}/profissionais/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Erro ao atualizar profissional');
+    return json;
+  },
+
+  async deleteProfissional(id: string) {
+    const res = await fetch(`${API_BASE}/profissionais/${id}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Erro ao excluir profissional');
     return json;
   },
 
@@ -62,6 +101,26 @@ export const api = {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Erro ao cadastrar paciente');
+    return json;
+  },
+
+  async updatePaciente(
+    id: string,
+    data: {
+      nome?: string;
+      cpf?: string;
+      dataNascimento?: string;
+      dum?: string;
+      profissionalId?: string;
+    }
+  ): Promise<Paciente> {
+    const res = await fetch(`${API_BASE}/pacientes/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Erro ao atualizar paciente');
     return json;
   },
 
@@ -156,7 +215,7 @@ export const api = {
       body: JSON.stringify(data),
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Erro ao registrar odonto');
+    if (!res.ok) throw new Error(json.error || 'Erro ao registrar avaliação odontológica');
     return json;
   },
 

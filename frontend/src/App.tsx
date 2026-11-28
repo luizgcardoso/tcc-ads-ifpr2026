@@ -8,15 +8,14 @@ import {
 } from './types';
 import { UsuarioAutenticado } from './types/auth';
 
-// Componentes do Sistema Cegonha (Wireframe Whimsical)
 import { LoginScreen } from './components/LoginScreen';
-import { NovoUsuarioScreen } from './components/NovoUsuarioScreen';
 import { DashboardScreen } from './components/DashboardScreen';
 import { PesquisarPacienteScreen } from './components/PesquisarPacienteScreen';
 import { FichaGestanteScreen } from './components/FichaGestanteScreen';
 import { FichaPuerperaScreen } from './components/FichaPuerperaScreen';
 import { FichaBebeScreen } from './components/FichaBebeScreen';
 import { DashboardC3Tab } from './components/DashboardC3Tab';
+import { ProfissionaisScreen } from './components/ProfissionaisScreen';
 import { WizardNovoPaciente } from './components/WizardNovoPaciente';
 import { WizardNovoProfissional } from './components/WizardNovoProfissional';
 import { NovoRegistroModal } from './components/NovoRegistroModal';
@@ -25,14 +24,18 @@ import {
   HeartPulse,
   Home,
   Search,
-  UserPlus,
   BarChart3,
   LogOut,
-  User,
   CheckCircle,
   AlertCircle,
   Plus,
-  ArrowRight,
+  Menu,
+  X,
+  Sun,
+  Moon,
+  Users,
+  UserCheck,
+  Stethoscope,
 } from 'lucide-react';
 
 type TelaAtiva =
@@ -41,9 +44,26 @@ type TelaAtiva =
   | 'ficha_gestante'
   | 'ficha_puerpera'
   | 'ficha_bebe'
-  | 'c3';
+  | 'c3'
+  | 'profissionais';
 
 export const App: React.FC = () => {
+  // Tema Claro (padrão GOV) / Escuro
+  const [temaEscuro, setTemaEscuro] = useState<boolean>(() => {
+    return localStorage.getItem('cegonha_tema') === 'dark';
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (temaEscuro) {
+      root.classList.add('dark');
+      localStorage.setItem('cegonha_tema', 'dark');
+    } else {
+      root.classList.remove('dark');
+      localStorage.setItem('cegonha_tema', 'light');
+    }
+  }, [temaEscuro]);
+
   // Autenticação / Sessão da ACS
   const [usuario, setUsuario] = useState<UsuarioAutenticado | null>(() => {
     try {
@@ -53,14 +73,15 @@ export const App: React.FC = () => {
       return null;
     }
   });
-  const [telaAuth, setTelaAuth] = useState<'login' | 'novo_usuario'>('login');
 
-  // Navegação
+  // Navegação e Menu Hambúrguer
   const [telaAtiva, setTelaAtiva] = useState<TelaAtiva>('dashboard');
+  const [menuAberto, setMenuAberto] = useState(false);
   const [filtroTipoBusca, setFiltroTipoBusca] = useState<
     'TODOS' | 'GESTANTE' | 'PUERPERA' | 'BEBE'
   >('TODOS');
   const [pacienteSelecionadaId, setPacienteSelecionadaId] = useState<string | null>(null);
+  const [pacienteDetalhada, setPacienteDetalhada] = useState<Paciente | null>(null);
 
   // Dados da API
   const [pacientes, setPacientes] = useState<Paciente[]>([]);
@@ -77,16 +98,21 @@ export const App: React.FC = () => {
     null
   );
 
-  // Modais de Cadastro e Movimentação
+  // Modais de Cadastro, Edição e Movimentação
   const [isWizardPacienteAberto, setIsWizardPacienteAberto] = useState(false);
+  const [pacienteParaEditar, setPacienteParaEditar] = useState<Paciente | null>(null);
+
   const [isWizardProfissionalAberto, setIsWizardProfissionalAberto] = useState(false);
+  const [profissionalParaEditar, setProfissionalParaEditar] = useState<Profissional | null>(null);
+  const [forcarFuncaoAcs, setForcarFuncaoAcs] = useState(false);
+
   const [isNovoRegistroAberto, setIsNovoRegistroAberto] = useState(false);
   const [novoRegistroPacienteId, setNovoRegistroPacienteId] = useState<string | undefined>();
   const [novoRegistroTab, setNovoRegistroTab] = useState<
     'visita' | 'consulta' | 'vacina' | 'odonto' | 'parto'
   >('visita');
 
-  const carregarDados = async () => {
+  const carregarDados = async (idParaDetalhar?: string | null) => {
     setLoading(true);
     try {
       const [pacs, profs, alerts, c3] = await Promise.all([
@@ -100,15 +126,28 @@ export const App: React.FC = () => {
       setRelatorioAlertas(alerts);
       setResumoC3(c3);
 
-      // Definir paciente selecionada padrão para a split-view desktop
-      if (pacs.length > 0 && !pacienteSelecionadaId) {
-        setPacienteSelecionadaId(pacs[0].id);
+      // Validar se usuário em sessão ainda existe na base de profissionais
+      if (usuario?.profissionalId) {
+        const aindaExiste = profs.some((p) => p.id === usuario.profissionalId);
+        if (!aindaExiste) {
+          localStorage.removeItem('cegonha_usuario');
+          setUsuario(null);
+        }
+      }
+
+      const targetId = idParaDetalhar ?? pacienteSelecionadaId ?? pacs[0]?.id ?? null;
+      if (targetId && pacs.some((p) => p.id === targetId)) {
+        setPacienteSelecionadaId(targetId);
+        const detalhada = await api.getPacienteById(targetId);
+        setPacienteDetalhada(detalhada);
+      } else {
+        setPacienteDetalhada(null);
       }
     } catch (err: any) {
       console.error(err);
       setFeedback({
         tipo: 'erro',
-        mensagem: 'Erro de conexão com a API do Sistema Cegonha. Verifique o backend.',
+        mensagem: 'Erro de conexão com o servidor do Sistema Cegonha.',
       });
     } finally {
       setLoading(false);
@@ -127,21 +166,90 @@ export const App: React.FC = () => {
   const handleLogout = () => {
     localStorage.removeItem('cegonha_usuario');
     setUsuario(null);
-    setTelaAuth('login');
+    setMenuAberto(false);
   };
 
-  const handleAbrirFicha = (
+  const navegarPara = (tela: TelaAtiva) => {
+    setTelaAtiva(tela);
+    setMenuAberto(false);
+  };
+
+  const handleAbrirFicha = async (
     pacienteId: string,
     tipo?: 'GESTANTE' | 'PUERPERA' | 'BEBE'
   ) => {
     setPacienteSelecionadaId(pacienteId);
-    const pac = pacientes.find((p) => p.id === pacienteId);
-    if (tipo === 'BEBE' || (!tipo && pac?.bebes && pac.bebes.length > 0)) {
-      setTelaAtiva('ficha_bebe');
-    } else if (pac?.status === 'PUERPERA') {
-      setTelaAtiva('ficha_puerpera');
-    } else {
-      setTelaAtiva('ficha_gestante');
+    setMenuAberto(false);
+    try {
+      const completa = await api.getPacienteById(pacienteId);
+      setPacienteDetalhada(completa);
+
+      if (tipo === 'BEBE' || (!tipo && completa.bebes && completa.bebes.length > 0 && completa.status === 'PUERPERA')) {
+        if (tipo === 'BEBE') setTelaAtiva('ficha_bebe');
+        else setTelaAtiva('ficha_puerpera');
+      } else if (completa.status === 'PUERPERA') {
+        setTelaAtiva('ficha_puerpera');
+      } else {
+        setTelaAtiva('ficha_gestante');
+      }
+    } catch {
+      showNotification('erro', 'Não foi possível carregar os detalhes completos da paciente.');
+    }
+  };
+
+  const handleAbrirNovaPaciente = () => {
+    setPacienteParaEditar(null);
+    setIsWizardPacienteAberto(true);
+    setMenuAberto(false);
+  };
+
+  const handleEditarPaciente = (paciente: Paciente) => {
+    setPacienteParaEditar(paciente);
+    setIsWizardPacienteAberto(true);
+  };
+
+  const handleExcluirPaciente = async (id: string) => {
+    if (!window.confirm('Deseja realmente excluir o cadastro desta paciente?')) return;
+    try {
+      await api.deletePaciente(id);
+      showNotification('sucesso', 'Paciente excluída com sucesso.');
+      const restantes = pacientes.filter((p) => p.id !== id);
+      const proximoId = restantes[0]?.id || null;
+      setPacienteSelecionadaId(proximoId);
+      if (
+        telaAtiva === 'ficha_gestante' ||
+        telaAtiva === 'ficha_puerpera' ||
+        telaAtiva === 'ficha_bebe'
+      ) {
+        setTelaAtiva('pesquisa');
+      }
+      await carregarDados(proximoId);
+    } catch (err: any) {
+      showNotification('erro', err.message || 'Não foi possível excluir a paciente.');
+    }
+  };
+
+  const handleAbrirNovoProfissional = (somenteAcs = false) => {
+    setProfissionalParaEditar(null);
+    setForcarFuncaoAcs(somenteAcs);
+    setIsWizardProfissionalAberto(true);
+    setMenuAberto(false);
+  };
+
+  const handleEditarProfissional = (prof: Profissional) => {
+    setProfissionalParaEditar(prof);
+    setForcarFuncaoAcs(false);
+    setIsWizardProfissionalAberto(true);
+  };
+
+  const handleExcluirProfissional = async (id: string) => {
+    if (!window.confirm('Deseja realmente excluir este profissional?')) return;
+    try {
+      await api.deleteProfissional(id);
+      showNotification('sucesso', 'Profissional excluído com sucesso.');
+      await carregarDados();
+    } catch (err: any) {
+      showNotification('erro', err.message || 'Não foi possível excluir o profissional.');
     }
   };
 
@@ -152,168 +260,294 @@ export const App: React.FC = () => {
     setNovoRegistroPacienteId(pacienteId || pacienteSelecionadaId || undefined);
     setNovoRegistroTab(tipo);
     setIsNovoRegistroAberto(true);
+    setMenuAberto(false);
   };
 
-  // Se o usuário não estiver autenticado, exibe Login ou Novo Usuário
+  // Tela de Login logo na abertura quando não há usuário logado
   if (!usuario) {
-    if (telaAuth === 'novo_usuario') {
-      return (
-        <NovoUsuarioScreen
-          onRegistrado={(novoUser) => {
-            setUsuario(novoUser);
-            showNotification('sucesso', `Bem-vinda(o), ${novoUser.nomeCompleto}!`);
-          }}
-          onVoltarParaLogin={() => setTelaAuth('login')}
-        />
-      );
-    }
     return (
-      <LoginScreen
-        profissionais={profissionais}
-        onLogin={(user) => {
-          setUsuario(user);
-          showNotification('sucesso', `Acesso liberado: ${user.nomeCompleto}`);
-        }}
-        onIrParaCadastro={() => setTelaAuth('novo_usuario')}
-      />
+      <>
+        <LoginScreen
+          profissionais={profissionais}
+          temaEscuro={temaEscuro}
+          onAlternarTema={() => setTemaEscuro((v) => !v)}
+          onLogin={(user) => {
+            setUsuario(user);
+            setTelaAtiva('dashboard');
+            showNotification('sucesso', `Bem-vinda(o), ${user.nomeCompleto}!`);
+          }}
+          onCadastrarPrimeiroAcs={() => handleAbrirNovoProfissional(true)}
+        />
+
+        <WizardNovoProfissional
+          isOpen={isWizardProfissionalAberto}
+          onClose={() => setIsWizardProfissionalAberto(false)}
+          profissionalParaEditar={profissionalParaEditar}
+          forcarFuncaoAcs={forcarFuncaoAcs}
+          onSuccess={async (profSalvo) => {
+            await carregarDados();
+            if (profSalvo && profSalvo.funcao === 'ACS') {
+              const novoUsuario: UsuarioAutenticado = {
+                id: profSalvo.id,
+                nomeUsuario: profSalvo.cpf,
+                nomeCompleto: profSalvo.nome,
+                cargo: `ACS (${profSalvo.funcao})`,
+                email: '',
+                profissionalId: profSalvo.id,
+              };
+              localStorage.setItem('cegonha_usuario', JSON.stringify(novoUsuario));
+              setUsuario(novoUsuario);
+              setTelaAtiva('dashboard');
+            }
+          }}
+        />
+      </>
     );
   }
 
-  // Obter dados da paciente selecionada
-  const pacienteAtiva =
-    pacientes.find((p) => p.id === pacienteSelecionadaId) || pacientes[0];
+  const pacienteAtiva = pacienteDetalhada || pacientes.find((p) => p.id === pacienteSelecionadaId) || pacientes[0];
   const scoreC3Ativo = pacienteAtiva
     ? resumoC3.pacientesScores.find((s) => s.pacienteId === pacienteAtiva.id)
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans">
-      {/* HEADER DESKTOP & MOBILE (Wireframe Whimsical) */}
-      <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Lado Esquerdo: Identidade / Título da Tela */}
-            <div className="flex items-center space-x-3">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors">
+      {/* HEADER INSTITUCIONAL PADRÃO GOV.BR */}
+      <header className="bg-[#071d41] dark:bg-slate-950 text-white sticky top-0 z-40 shadow-sm border-b border-blue-900/40 dark:border-slate-800">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16 gap-2">
+            {/* Botão Hambúrguer + Identidade */}
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
-                onClick={() => setTelaAtiva('dashboard')}
-                className="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/30 flex items-center justify-center text-white shadow-md transition-colors"
-                title="Início / Dashboard"
+                type="button"
+                onClick={() => setMenuAberto((v) => !v)}
+                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+                aria-label="Abrir menu de navegação"
+                title="Menu de Módulos"
               >
-                <HeartPulse className="w-6 h-6" />
+                {menuAberto ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
 
-              <div>
-                <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                  {telaAtiva === 'dashboard' && 'Dashboard da ACS'}
-                  {telaAtiva === 'pesquisa' && 'Acompanhamento de Pacientes'}
-                  {telaAtiva === 'ficha_gestante' && 'Ficha da Gestante'}
-                  {telaAtiva === 'ficha_puerpera' && 'Ficha da Puérpera'}
-                  {telaAtiva === 'ficha_bebe' && 'Ficha do Bebê'}
-                  {telaAtiva === 'c3' && 'Indicadores da Nota C3'}
-                </h1>
-                <p className="text-[11px] text-slate-400 hidden sm:block">
-                  Sistema Cegonha • Atenção Primária à Saúde
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => navegarPara('dashboard')}
+                className="flex items-center gap-2 text-left min-w-0"
+              >
+                <HeartPulse className="w-6 h-6 text-teal-400 shrink-0" />
+                <div className="truncate">
+                  <h1 className="text-sm sm:text-base font-bold text-white leading-tight truncate">
+                    {telaAtiva === 'dashboard' && 'Sistema Cegonha — Início'}
+                    {telaAtiva === 'pesquisa' && 'Pacientes e Acompanhamento'}
+                    {telaAtiva === 'ficha_gestante' && 'Ficha da Gestante'}
+                    {telaAtiva === 'ficha_puerpera' && 'Ficha da Puérpera'}
+                    {telaAtiva === 'ficha_bebe' && 'Ficha do Bebê'}
+                    {telaAtiva === 'c3' && 'Indicadores Nota C3'}
+                    {telaAtiva === 'profissionais' && 'Equipe e Profissionais'}
+                  </h1>
+                  <p className="text-[11px] text-blue-200 hidden sm:block">
+                    Atenção Primária à Saúde • ESF / SUS
+                  </p>
+                </div>
+              </button>
             </div>
 
-            {/* Navegação Desktop (Abas Discretas) */}
-            <nav className="hidden md:flex items-center space-x-1">
+            {/* Navegação rápida Desktop */}
+            <nav className="hidden lg:flex items-center space-x-1">
               <button
-                onClick={() => setTelaAtiva('dashboard')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                onClick={() => navegarPara('dashboard')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
                   telaAtiva === 'dashboard'
-                    ? 'bg-slate-700 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-750'
+                    ? 'bg-[#1351b4] text-white'
+                    : 'text-blue-100 hover:bg-white/10'
                 }`}
               >
-                Dashboard
+                Início
               </button>
               <button
-                onClick={() => setTelaAtiva('pesquisa')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                onClick={() => navegarPara('pesquisa')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
                   telaAtiva === 'pesquisa' ||
                   telaAtiva === 'ficha_gestante' ||
                   telaAtiva === 'ficha_puerpera' ||
                   telaAtiva === 'ficha_bebe'
-                    ? 'bg-slate-700 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-750'
+                    ? 'bg-[#1351b4] text-white'
+                    : 'text-blue-100 hover:bg-white/10'
                 }`}
               >
-                Acompanhamento
+                Pacientes
               </button>
               <button
-                onClick={() => setTelaAtiva('c3')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                  telaAtiva === 'c3'
-                    ? 'bg-slate-700 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-750'
+                onClick={() => navegarPara('c3')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
+                  telaAtiva === 'c3' ? 'bg-[#1351b4] text-white' : 'text-blue-100 hover:bg-white/10'
                 }`}
               >
                 Nota C3
               </button>
+              <button
+                onClick={() => navegarPara('profissionais')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
+                  telaAtiva === 'profissionais'
+                    ? 'bg-[#1351b4] text-white'
+                    : 'text-blue-100 hover:bg-white/10'
+                }`}
+              >
+                Profissionais
+              </button>
             </nav>
 
-            {/* Lado Direito: Ações e Usuário Logado */}
-            <div className="flex items-center space-x-3">
+            {/* Controles Direitos: Tema + Nova Paciente + Usuário */}
+            <div className="flex items-center gap-2 shrink-0">
               <button
-                onClick={() => setIsWizardProfissionalAberto(true)}
-                className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium rounded-lg border border-slate-600 transition-colors"
-                title="Cadastrar Profissional"
+                type="button"
+                onClick={() => setTemaEscuro((v) => !v)}
+                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+                title={temaEscuro ? 'Mudar para Tema Claro' : 'Mudar para Tema Escuro'}
+                aria-label="Alternar tema"
               >
-                <span>+ Profissional</span>
+                {temaEscuro ? (
+                  <Sun className="w-4 h-4 text-amber-300" />
+                ) : (
+                  <Moon className="w-4 h-4 text-blue-100" />
+                )}
               </button>
 
               <button
-                onClick={() => setIsWizardPacienteAberto(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
+                type="button"
+                onClick={handleAbrirNovaPaciente}
+                className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 bg-[#168821] hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>+ Paciente</span>
+                <span>Nova Paciente</span>
               </button>
 
-              {/* Bloco Usuário Logado (Wireframe Whimsical) */}
-              <div className="flex items-center gap-2 pl-2 border-l border-slate-700">
-                <div className="text-right hidden sm:block">
+              <div className="flex items-center gap-2 pl-2 border-l border-white/20">
+                <div className="text-right hidden md:block">
                   <p className="text-xs font-bold text-white leading-tight">
                     {usuario.nomeCompleto.split(' ')[0]}
                   </p>
-                  <p className="text-[10px] text-slate-400">{usuario.cargo.split(' ')[0]}</p>
+                  <p className="text-[10px] text-blue-200">{usuario.cargo}</p>
                 </div>
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  title="Sair do aplicativo"
-                  className="w-8 h-8 rounded-full bg-slate-700 hover:bg-red-950/80 hover:text-red-400 border border-slate-600 flex items-center justify-center text-slate-300 transition-colors"
+                  title="Sair / Trocar ACS"
+                  className="p-2 rounded-lg bg-white/10 hover:bg-red-600 text-white transition-colors"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-4 h-4" />
                 </button>
               </div>
             </div>
           </div>
         </div>
+
+        {/* MENU HAMBÚRGUER EXPANDIDO (Acesso fácil a todos os módulos) */}
+        {menuAberto && (
+          <div className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700 shadow-xl">
+            <div className="max-w-7xl mx-auto px-4 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+              <button
+                onClick={() => navegarPara('dashboard')}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-700 flex items-center gap-3 text-left font-bold"
+              >
+                <Home className="w-5 h-5 text-[#1351b4] dark:text-indigo-400" />
+                <div>
+                  <p>Início / Agenda do Dia</p>
+                  <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                    Visitas programadas e alertas
+                  </p>
+                </div>
+              </button>
+
+              <button
+                onClick={() => navegarPara('pesquisa')}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-700 flex items-center gap-3 text-left font-bold"
+              >
+                <Users className="w-5 h-5 text-[#1351b4] dark:text-indigo-400" />
+                <div>
+                  <p>Pacientes (Gestantes / Puérperas)</p>
+                  <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                    Pesquisar, cadastrar, alterar ou excluir
+                  </p>
+                </div>
+              </button>
+
+              <button
+                onClick={() => navegarPara('c3')}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-700 flex items-center gap-3 text-left font-bold"
+              >
+                <BarChart3 className="w-5 h-5 text-[#168821] dark:text-teal-400" />
+                <div>
+                  <p>Indicadores Nota C3</p>
+                  <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                    Pontuação e pesquisa por paciente
+                  </p>
+                </div>
+              </button>
+
+              <button
+                onClick={() => navegarPara('profissionais')}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-700 flex items-center gap-3 text-left font-bold"
+              >
+                <UserCheck className="w-5 h-5 text-[#1351b4] dark:text-indigo-400" />
+                <div>
+                  <p>Profissionais da Equipe (ACS / ESF)</p>
+                  <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                    Cadastrar, alterar e listar equipe
+                  </p>
+                </div>
+              </button>
+
+              <button
+                onClick={() => handleAbrirNovaPaciente()}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center gap-3 text-left font-bold"
+              >
+                <Plus className="w-5 h-5 text-[#168821] dark:text-teal-400" />
+                <div>
+                  <p>Cadastrar Nova Paciente</p>
+                  <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                    Cadastro guiado passo a passo
+                  </p>
+                </div>
+              </button>
+
+              <button
+                onClick={() => handleAbrirNovoRegistro(undefined, 'visita')}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center gap-3 text-left font-bold"
+              >
+                <Stethoscope className="w-5 h-5 text-[#168821] dark:text-teal-400" />
+                <div>
+                  <p>Registrar Visita / Consulta / Vacina</p>
+                  <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                    Lançar atendimento clínico
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* NOTIFICAÇÃO TOAST */}
       {feedback && (
-        <div className="max-w-2xl mx-auto w-full px-4 mt-3 z-50">
+        <div className="max-w-3xl mx-auto w-full px-4 mt-3 z-50">
           <div
-            className={`p-3 rounded-xl border flex items-center justify-between text-xs font-medium shadow-lg animate-in fade-in duration-200 ${
+            className={`p-3.5 rounded-xl border flex items-center justify-between text-xs font-semibold shadow-md ${
               feedback.tipo === 'sucesso'
-                ? 'bg-teal-950/90 text-teal-200 border-teal-700'
-                : 'bg-red-950/90 text-red-200 border-red-700'
+                ? 'bg-emerald-50 text-emerald-900 border-emerald-300 dark:bg-teal-950/90 dark:text-teal-200 dark:border-teal-700'
+                : 'bg-red-50 text-red-900 border-red-300 dark:bg-red-950/90 dark:text-red-200 dark:border-red-700'
             }`}
           >
             <div className="flex items-center gap-2">
               {feedback.tipo === 'sucesso' ? (
-                <CheckCircle className="w-4 h-4 text-teal-400 shrink-0" />
+                <CheckCircle className="w-4 h-4 text-[#168821] dark:text-teal-400 shrink-0" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
               )}
               <span>{feedback.mensagem}</span>
             </div>
             <button
               onClick={() => setFeedback(null)}
-              className="text-slate-400 hover:text-white ml-3"
+              className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white ml-3"
             >
               ✕
             </button>
@@ -321,8 +555,8 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* CONTEÚDO PRINCIPAL (MOBILE-FIRST COM SPLIT-VIEW NO DESKTOP) */}
-      <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-5 flex-1">
+      {/* CONTEÚDO PRINCIPAL */}
+      <main className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-5 flex-1">
         {telaAtiva === 'dashboard' && (
           <DashboardScreen
             usuario={usuario}
@@ -331,11 +565,12 @@ export const App: React.FC = () => {
             resumoC3={resumoC3}
             onNavegarParaBusca={(tipo) => {
               setFiltroTipoBusca(tipo || 'TODOS');
-              setTelaAtiva('pesquisa');
+              navegarPara('pesquisa');
             }}
             onSelecionarPaciente={(id) => handleAbrirFicha(id)}
-            onAbrirNovoAgendamento={() => handleAbrirNovoRegistro()}
-            onAbrirRelatorioC3={() => setTelaAtiva('c3')}
+            onAbrirNovoAgendamento={(pacId, tipo) => handleAbrirNovoRegistro(pacId, tipo)}
+            onAbrirNovaPaciente={handleAbrirNovaPaciente}
+            onAbrirRelatorioC3={() => navegarPara('c3')}
           />
         )}
 
@@ -346,17 +581,25 @@ export const App: React.FC = () => {
             totalPacientes={resumoC3.totalPacientes}
             loading={loading}
             onSelectPaciente={(id) => handleAbrirFicha(id)}
-            onVoltar={() => setTelaAtiva('dashboard')}
+            onVoltar={() => navegarPara('dashboard')}
           />
         )}
 
-        {/* TELAS DE PACIENTE / FICHAS: No desktop, exibe split-view; no mobile, telas separadas */}
+        {telaAtiva === 'profissionais' && (
+          <ProfissionaisScreen
+            profissionais={profissionais}
+            onNovoProfissional={() => handleAbrirNovoProfissional(false)}
+            onEditarProfissional={handleEditarProfissional}
+            onExcluirProfissional={handleExcluirProfissional}
+            onVoltar={() => navegarPara('dashboard')}
+          />
+        )}
+
         {(telaAtiva === 'pesquisa' ||
           telaAtiva === 'ficha_gestante' ||
           telaAtiva === 'ficha_puerpera' ||
           telaAtiva === 'ficha_bebe') && (
           <div className="lg:grid lg:grid-cols-12 lg:gap-6 items-start">
-            {/* Coluna Esquerda: Pesquisar Paciente (visível sempre no desktop, e no mobile quando ativo) */}
             <div
               className={`lg:col-span-5 ${
                 telaAtiva === 'pesquisa' ? 'block' : 'hidden lg:block'
@@ -365,15 +608,13 @@ export const App: React.FC = () => {
               <PesquisarPacienteScreen
                 pacientes={pacientes}
                 filtroInicial={filtroTipoBusca}
-                onSelecionarPaciente={(id, tipo) => {
-                  setPacienteSelecionadaId(id);
-                  handleAbrirFicha(id, tipo);
-                }}
-                onNovoCadastro={() => setIsWizardPacienteAberto(true)}
+                onSelecionarPaciente={(id, tipo) => handleAbrirFicha(id, tipo)}
+                onNovoCadastro={handleAbrirNovaPaciente}
+                onEditarPaciente={handleEditarPaciente}
+                onExcluirPaciente={handleExcluirPaciente}
               />
             </div>
 
-            {/* Coluna Direita: Ficha do Paciente Selecionado */}
             <div
               className={`lg:col-span-7 ${
                 telaAtiva !== 'pesquisa' ? 'block' : 'hidden lg:block'
@@ -397,6 +638,8 @@ export const App: React.FC = () => {
                       onVoltar={() => setTelaAtiva('pesquisa')}
                       onVerDadosBebe={() => setTelaAtiva('ficha_bebe')}
                       onNovaMovimentacao={(tipo) => handleAbrirNovoRegistro(pacienteAtiva.id, tipo)}
+                      onEditarPaciente={handleEditarPaciente}
+                      onExcluirPaciente={handleExcluirPaciente}
                     />
                   ) : (
                     <FichaGestanteScreen
@@ -405,13 +648,19 @@ export const App: React.FC = () => {
                       onVoltar={() => setTelaAtiva('pesquisa')}
                       onNovaMovimentacao={(tipo) => handleAbrirNovoRegistro(pacienteAtiva.id, tipo)}
                       onRegistrarParto={() => handleAbrirNovoRegistro(pacienteAtiva.id, 'parto')}
+                      onEditarPaciente={handleEditarPaciente}
+                      onExcluirPaciente={handleExcluirPaciente}
                     />
                   )}
                 </>
               ) : (
-                <div className="bg-slate-800 border border-slate-700 rounded-2xl p-12 text-center text-slate-400">
-                  <p className="text-sm font-semibold text-slate-300">Nenhum paciente selecionado</p>
-                  <p className="text-xs mt-1">Selecione um paciente na lista ao lado para ver a ficha.</p>
+                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-12 text-center text-slate-500 dark:text-slate-400">
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                    Nenhuma paciente selecionada
+                  </p>
+                  <p className="text-xs mt-1">
+                    Selecione uma paciente na lista ao lado para visualizar a ficha completa.
+                  </p>
                 </div>
               )}
             </div>
@@ -419,20 +668,22 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* RODAPÉ DESKTOP (Wireframe Whimsical) */}
-      <footer className="bg-slate-800 border-t border-slate-700 py-3 hidden md:block text-center text-xs text-slate-400">
+      {/* RODAPÉ DESKTOP */}
+      <footer className="bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 py-3 hidden md:block text-xs text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 flex justify-between items-center">
-          <span>Sistema Cegonha • Equipe Saúde da Família (ESF/SUS)</span>
+          <span>Sistema Cegonha • Equipe Saúde da Família (ESF / SUS)</span>
           <span>Todos os direitos reservados ©</span>
         </div>
       </footer>
 
-      {/* BARRA DE NAVEGAÇÃO INFERIOR NO MOBILE (Ao alcance do polegar) */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-slate-800/95 backdrop-blur-md border-t border-slate-700 flex md:hidden items-center justify-around h-16 px-2">
+      {/* BARRA INFERIOR MOBILE (Acesso rápido ao alcance do polegar) */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-700 flex md:hidden items-center justify-around h-16 px-1">
         <button
-          onClick={() => setTelaAtiva('dashboard')}
-          className={`flex flex-col items-center justify-center flex-1 py-1 transition-colors ${
-            telaAtiva === 'dashboard' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-white'
+          onClick={() => navegarPara('dashboard')}
+          className={`flex flex-col items-center justify-center flex-1 py-1 ${
+            telaAtiva === 'dashboard'
+              ? 'text-[#1351b4] dark:text-indigo-400 font-bold'
+              : 'text-slate-500 dark:text-slate-400'
           }`}
         >
           <Home className="w-5 h-5 mb-0.5" />
@@ -440,34 +691,36 @@ export const App: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setTelaAtiva('pesquisa')}
-          className={`flex flex-col items-center justify-center flex-1 py-1 transition-colors ${
+          onClick={() => navegarPara('pesquisa')}
+          className={`flex flex-col items-center justify-center flex-1 py-1 ${
             telaAtiva === 'pesquisa' ||
             telaAtiva === 'ficha_gestante' ||
             telaAtiva === 'ficha_puerpera' ||
             telaAtiva === 'ficha_bebe'
-              ? 'text-indigo-400 font-bold'
-              : 'text-slate-400 hover:text-white'
+              ? 'text-[#1351b4] dark:text-indigo-400 font-bold'
+              : 'text-slate-500 dark:text-slate-400'
           }`}
         >
           <Search className="w-5 h-5 mb-0.5" />
-          <span className="text-[10px]">Buscar</span>
+          <span className="text-[10px]">Pacientes</span>
         </button>
 
         <button
-          onClick={() => setIsWizardPacienteAberto(true)}
-          className="flex flex-col items-center justify-center flex-1 py-1 text-teal-400 hover:text-teal-300"
+          onClick={handleAbrirNovaPaciente}
+          className="flex flex-col items-center justify-center flex-1 py-1 text-[#168821] dark:text-teal-400"
         >
-          <div className="w-9 h-9 rounded-full bg-teal-600 text-slate-900 font-black flex items-center justify-center shadow-md -mt-5 mb-0.5">
-            <Plus className="w-5 h-5 text-white" />
+          <div className="w-10 h-10 rounded-full bg-[#168821] dark:bg-teal-600 text-white flex items-center justify-center shadow-md -mt-5 mb-0.5">
+            <Plus className="w-5 h-5" />
           </div>
-          <span className="text-[10px] font-bold">+ Paciente</span>
+          <span className="text-[10px] font-bold">Nova</span>
         </button>
 
         <button
-          onClick={() => setTelaAtiva('c3')}
-          className={`flex flex-col items-center justify-center flex-1 py-1 transition-colors ${
-            telaAtiva === 'c3' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-white'
+          onClick={() => navegarPara('c3')}
+          className={`flex flex-col items-center justify-center flex-1 py-1 ${
+            telaAtiva === 'c3'
+              ? 'text-[#1351b4] dark:text-indigo-400 font-bold'
+              : 'text-slate-500 dark:text-slate-400'
           }`}
         >
           <BarChart3 className="w-5 h-5 mb-0.5" />
@@ -475,42 +728,66 @@ export const App: React.FC = () => {
         </button>
 
         <button
-          onClick={handleLogout}
-          className="flex flex-col items-center justify-center flex-1 py-1 text-slate-400 hover:text-red-400 transition-colors"
+          onClick={() => navegarPara('profissionais')}
+          className={`flex flex-col items-center justify-center flex-1 py-1 ${
+            telaAtiva === 'profissionais'
+              ? 'text-[#1351b4] dark:text-indigo-400 font-bold'
+              : 'text-slate-500 dark:text-slate-400'
+          }`}
         >
-          <LogOut className="w-5 h-5 mb-0.5" />
-          <span className="text-[10px]">Sair</span>
+          <UserCheck className="w-5 h-5 mb-0.5" />
+          <span className="text-[10px]">Equipe</span>
         </button>
       </nav>
 
-      {/* WIZARD NOVO PACIENTE (3 Páginas) */}
+      {/* WIZARD NOVO / EDITAR PACIENTE */}
       <WizardNovoPaciente
         isOpen={isWizardPacienteAberto}
-        onClose={() => setIsWizardPacienteAberto(false)}
-        onSuccess={() => {
-          showNotification('sucesso', 'Paciente cadastrada com sucesso!');
-          carregarDados();
+        onClose={() => {
+          setIsWizardPacienteAberto(false);
+          setPacienteParaEditar(null);
+        }}
+        pacienteParaEditar={pacienteParaEditar}
+        onAbrirCadastroAcs={() => handleAbrirNovoProfissional(true)}
+        onSuccess={async () => {
+          showNotification(
+            'sucesso',
+            pacienteParaEditar
+              ? 'Dados da paciente atualizados com sucesso!'
+              : 'Paciente cadastrada com sucesso!'
+          );
+          await carregarDados();
         }}
         profissionais={profissionais}
       />
 
-      {/* WIZARD NOVO PROFISSIONAL (3 Páginas) */}
+      {/* WIZARD NOVO / EDITAR PROFISSIONAL */}
       <WizardNovoProfissional
         isOpen={isWizardProfissionalAberto}
-        onClose={() => setIsWizardProfissionalAberto(false)}
-        onSuccess={() => {
-          showNotification('sucesso', 'Profissional de saúde cadastrado com sucesso!');
-          carregarDados();
+        onClose={() => {
+          setIsWizardProfissionalAberto(false);
+          setProfissionalParaEditar(null);
+        }}
+        profissionalParaEditar={profissionalParaEditar}
+        forcarFuncaoAcs={forcarFuncaoAcs}
+        onSuccess={async () => {
+          showNotification(
+            'sucesso',
+            profissionalParaEditar
+              ? 'Dados do profissional atualizados!'
+              : 'Profissional cadastrado com sucesso!'
+          );
+          await carregarDados();
         }}
       />
 
-      {/* MODAL NOVO REGISTRO CLÍNICO (Visita, Consulta, Vacina, Odonto, Parto) */}
+      {/* MODAL NOVO REGISTRO CLÍNICO */}
       <NovoRegistroModal
         isOpen={isNovoRegistroAberto}
         onClose={() => setIsNovoRegistroAberto(false)}
-        onSuccess={() => {
-          showNotification('sucesso', 'Movimentação clínica registrada com sucesso!');
-          carregarDados();
+        onSuccess={async () => {
+          showNotification('sucesso', 'Atendimento registrado com sucesso!');
+          await carregarDados();
         }}
         pacientes={pacientes}
         profissionais={profissionais}

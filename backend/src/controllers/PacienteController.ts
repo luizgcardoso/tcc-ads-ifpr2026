@@ -1,13 +1,18 @@
 import { Request, Response } from 'express';
-import { Like } from 'typeorm';
 import { AppDataSource } from '../config/data-source';
 import { Paciente, StatusPaciente } from '../entities/Paciente';
+import { Profissional } from '../entities/Profissional';
 import { Bebe } from '../entities/Bebe';
-import { PacienteCreateSchema, RegistroPartoSchema } from '../schemas/validationSchemas';
+import {
+  PacienteCreateSchema,
+  PacienteUpdateSchema,
+  RegistroPartoSchema,
+} from '../schemas/validationSchemas';
 import { CalculosObstetricos } from '../services/CalculosObstetricos';
 
 export class PacienteController {
   private pacienteRepo = AppDataSource.getRepository(Paciente);
+  private profissionalRepo = AppDataSource.getRepository(Profissional);
   private bebeRepo = AppDataSource.getRepository(Bebe);
 
   public listar = async (req: Request, res: Response): Promise<Response> => {
@@ -18,6 +23,8 @@ export class PacienteController {
         .createQueryBuilder('paciente')
         .leftJoinAndSelect('paciente.profissional', 'profissional')
         .leftJoinAndSelect('paciente.bebes', 'bebes')
+        .leftJoinAndSelect('paciente.visitas', 'visitas')
+        .leftJoinAndSelect('paciente.consultas', 'consultas')
         .orderBy('paciente.nome', 'ASC');
 
       if (status) {
@@ -29,9 +36,17 @@ export class PacienteController {
       }
 
       if (busca && typeof busca === 'string') {
-        qb.andWhere('(paciente.nome LIKE :busca OR paciente.cpf LIKE :busca)', {
-          busca: `%${busca}%`,
-        });
+        const buscaLimpa = busca.replace(/\D/g, '');
+        if (buscaLimpa.length > 0 && /^\d+$/.test(busca.replace(/[.\-\s]/g, ''))) {
+          qb.andWhere('(paciente.nome LIKE :busca OR paciente.cpf LIKE :buscaCpf)', {
+            busca: `%${busca}%`,
+            buscaCpf: `%${buscaLimpa}%`,
+          });
+        } else {
+          qb.andWhere('(paciente.nome LIKE :busca OR paciente.cpf LIKE :busca)', {
+            busca: `%${busca}%`,
+          });
+        }
       }
 
       const pacientes = await qb.getMany();
@@ -92,12 +107,20 @@ export class PacienteController {
       const parsed = PacienteCreateSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({
-          error: 'Dados inválidos.',
+          error: parsed.error.issues[0]?.message || 'Dados inválidos.',
           detalhes: parsed.error.format(),
         });
       }
 
       const { nome, cpf, dataNascimento, dum, profissionalId } = parsed.data;
+
+      // Verificar se o profissional responsável existe
+      const profissional = await this.profissionalRepo.findOne({ where: { id: profissionalId } });
+      if (!profissional) {
+        return res.status(400).json({
+          error: 'Profissional ACS responsável não encontrado. Cadastre um profissional primeiro.',
+        });
+      }
 
       // Verificação de duplicidade de CPF
       const existe = await this.pacienteRepo.findOne({ where: { cpf } });
@@ -128,14 +151,13 @@ export class PacienteController {
     }
   };
 
-  public registrarParto = async (req: Request, res: Response): Promise<Response> => {
+  public atualizar = async (req: Request, res: Response): Promise<Response> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const parsed = RegistroPartoSchema.safeParse(req.body);
-
+      const parsed = PacienteUpdateSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({
-          error: 'Dados inválidos.',
+          error: parsed.error.issues[0]?.message || 'Dados inválidos.',
           detalhes: parsed.error.format(),
         });
       }
@@ -143,6 +165,69 @@ export class PacienteController {
       const paciente = await this.pacienteRepo.findOne({ where: { id } });
       if (!paciente) {
         return res.status(404).json({ error: 'Paciente não encontrada.' });
+      }
+
+      if (parsed.data.cpf && parsed.data.cpf !== paciente.cpf) {
+        const duplicado = await this.pacienteRepo.findOne({ where: { cpf: parsed.data.cpf } });
+        if (duplicado) {
+          return res.status(409).json({
+            error: 'Já existe outra paciente cadastrada com este CPF.',
+          });
+        }
+      }
+
+      if (parsed.data.profissionalId) {
+        const prof = await this.profissionalRepo.findOne({ where: { id: parsed.data.profissionalId } });
+        if (!prof) {
+          return res.status(400).json({ error: 'Profissional responsável não encontrado.' });
+        }
+        paciente.profissionalId = parsed.data.profissionalId;
+      }
+
+      const novaDataNasc = parsed.data.dataNascimento ?? paciente.dataNascimento;
+      const novaDum = parsed.data.dum ?? paciente.dum;
+      if (novaDum < novaDataNasc) {
+        return res.status(400).json({
+          error: 'A DUM não pode ser anterior à data de nascimento da paciente.',
+        });
+      }
+
+      if (parsed.data.nome !== undefined) paciente.nome = parsed.data.nome;
+      if (parsed.data.cpf !== undefined) paciente.cpf = parsed.data.cpf;
+      paciente.dataNascimento = novaDataNasc;
+      if (parsed.data.dum !== undefined) {
+        paciente.dum = parsed.data.dum;
+        paciente.dpp = CalculosObstetricos.calcularDPP(parsed.data.dum);
+      }
+
+      await this.pacienteRepo.save(paciente);
+      return res.json(paciente);
+    } catch (error: any) {
+      return res.status(500).json({ error: error.message });
+    }
+  };
+
+  public registrarParto = async (req: Request, res: Response): Promise<Response> => {
+    try {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const parsed = RegistroPartoSchema.safeParse(req.body);
+
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Dados inválidos.',
+          detalhes: parsed.error.format(),
+        });
+      }
+
+      const paciente = await this.pacienteRepo.findOne({ where: { id } });
+      if (!paciente) {
+        return res.status(404).json({ error: 'Paciente não encontrada.' });
+      }
+
+      if (parsed.data.dataParto < paciente.dum) {
+        return res.status(400).json({
+          error: 'A data do parto não pode ser anterior à DUM da paciente.',
+        });
       }
 
       paciente.dataParto = parsed.data.dataParto;

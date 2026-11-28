@@ -11,14 +11,18 @@ const pacienteController = new PacienteController();
 const movimentacoesController = new MovimentacoesController();
 const inteligenciaController = new InteligenciaController();
 
-// 1. Profissionais
+// 1. Profissionais & Login ACS
+apiRouter.post('/profissionais/login', profissionalController.loginAcs);
 apiRouter.get('/profissionais', profissionalController.listar);
 apiRouter.post('/profissionais', profissionalController.cadastrar);
+apiRouter.put('/profissionais/:id', profissionalController.atualizar);
+apiRouter.delete('/profissionais/:id', profissionalController.excluir);
 
 // 2. Pacientes
 apiRouter.get('/pacientes', pacienteController.listar);
 apiRouter.get('/pacientes/:id', pacienteController.obterPorId);
 apiRouter.post('/pacientes', pacienteController.cadastrar);
+apiRouter.put('/pacientes/:id', pacienteController.atualizar);
 apiRouter.put('/pacientes/:id/parto', pacienteController.registrarParto);
 apiRouter.delete('/pacientes/:id', pacienteController.excluir);
 

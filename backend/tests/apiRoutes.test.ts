@@ -121,4 +121,75 @@ describe('API REST do Sistema Cegonha (AI-DLC Gate 3)', () => {
     assert.strictEqual(delRes.status, 409);
     assert.ok(delRes.data.error.includes('Exclusão bloqueada'));
   });
+
+  it('POST /api/profissionais/login deve validar login por CPF de ACS cadastrado', async () => {
+    const profsRes = await makeRequest('/api/profissionais?funcao=ACS');
+    const acs = profsRes.data[0];
+
+    const loginOk = await makeRequest('/api/profissionais/login', {
+      method: 'POST',
+      body: { cpf: acs.cpf },
+    });
+    assert.strictEqual(loginOk.status, 200);
+    assert.strictEqual(loginOk.data.profissional.id, acs.id);
+
+    const loginNaoExiste = await makeRequest('/api/profissionais/login', {
+      method: 'POST',
+      body: { cpf: '52998224725' },
+    });
+    assert.strictEqual(loginNaoExiste.status, 401);
+  });
+
+  it('POST /api/pacientes deve rejeitar DUM ou dataNascimento maior que a data atual', async () => {
+    const profsRes = await makeRequest('/api/profissionais?funcao=ACS');
+    const acs = profsRes.data[0];
+
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 2);
+    const dataFutura = amanha.toISOString().split('T')[0];
+
+    const resDumFutura = await makeRequest('/api/pacientes', {
+      method: 'POST',
+      body: {
+        nome: 'Teste Data Futura',
+        cpf: '52998224725',
+        dataNascimento: '1995-05-10',
+        dum: dataFutura,
+        profissionalId: acs.id,
+      },
+    });
+    assert.strictEqual(resDumFutura.status, 400);
+    assert.ok(resDumFutura.data.error.includes('maior que a data atual'));
+
+    const resNascFutura = await makeRequest('/api/pacientes', {
+      method: 'POST',
+      body: {
+        nome: 'Teste Nasc Futuro',
+        cpf: '52998224725',
+        dataNascimento: dataFutura,
+        dum: '2026-06-01',
+        profissionalId: acs.id,
+      },
+    });
+    assert.strictEqual(resNascFutura.status, 400);
+    assert.ok(resNascFutura.data.error.includes('maior que a data atual'));
+  });
+
+  it('POST /api/profissionais deve rejeitar dataNascimento maior que a data atual', async () => {
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 2);
+    const dataFutura = amanha.toISOString().split('T')[0];
+
+    const res = await makeRequest('/api/profissionais', {
+      method: 'POST',
+      body: {
+        nome: 'Profissional Futuro',
+        cpf: '52998224725',
+        funcao: 'ACS',
+        dataNascimento: dataFutura,
+      },
+    });
+    assert.strictEqual(res.status, 400);
+    assert.ok(res.data.error.includes('maior que a data atual'));
+  });
 });

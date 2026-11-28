@@ -44,7 +44,7 @@ export async function runSeed() {
   const acsAna = await profRepo.save(
     profRepo.create({
       nome: 'Ana Paula Silva (ACS Microárea 01)',
-      cpf: '74125896300',
+      cpf: '74125896364',
       funcao: FuncaoProfissional.ACS,
     })
   );
@@ -52,7 +52,7 @@ export async function runSeed() {
   const acsCarlos = await profRepo.save(
     profRepo.create({
       nome: 'Carlos Eduardo Mendes (ACS Microárea 02)',
-      cpf: '85236974100',
+      cpf: '85236974119',
       funcao: FuncaoProfissional.ACS,
     })
   );
@@ -60,7 +60,7 @@ export async function runSeed() {
   const medRoberto = await profRepo.save(
     profRepo.create({
       nome: 'Dr. Roberto Martins (Médico de Família)',
-      cpf: '96325874100',
+      cpf: '96325874137',
       funcao: FuncaoProfissional.MEDICO,
     })
   );
@@ -68,7 +68,7 @@ export async function runSeed() {
   const enfJuliana = await profRepo.save(
     profRepo.create({
       nome: 'Enfª Juliana Costa (Enfermagem Obstétrica)',
-      cpf: '15935748600',
+      cpf: '15935748606',
       funcao: FuncaoProfissional.ENFERMEIRO,
     })
   );
@@ -76,7 +76,7 @@ export async function runSeed() {
   const dentBeatriz = await profRepo.save(
     profRepo.create({
       nome: 'Dra. Beatriz Santos (Cirurgiã-Dentista)',
-      cpf: '35715948600',
+      cpf: '35715948606',
       funcao: FuncaoProfissional.DENTISTA,
     })
   );
@@ -124,7 +124,7 @@ export async function runSeed() {
   const pacPatricia = await pacRepo.save(
     pacRepo.create({
       nome: 'Patrícia Gomes Rocha',
-      cpf: '23456789012',
+      cpf: '23456789092',
       dataNascimento: '1995-08-20',
       dum: '2026-03-01',
       dpp: CalculosObstetricos.calcularDPP('2026-03-01'),
@@ -159,7 +159,7 @@ export async function runSeed() {
   const pacCamila = await pacRepo.save(
     pacRepo.create({
       nome: 'Camila Rodrigues dos Santos',
-      cpf: '34567890123',
+      cpf: '34567890175',
       dataNascimento: '2001-11-05',
       dum: '2026-01-15',
       dpp: CalculosObstetricos.calcularDPP('2026-01-15'),
@@ -183,7 +183,7 @@ export async function runSeed() {
   const pacJuliana = await pacRepo.save(
     pacRepo.create({
       nome: 'Juliana Cristina de Oliveira',
-      cpf: '45678901234',
+      cpf: '45678901249',
       dataNascimento: '1993-02-14',
       dum: '2026-03-10',
       dpp: CalculosObstetricos.calcularDPP('2026-03-10'),

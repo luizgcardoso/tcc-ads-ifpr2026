@@ -24,13 +24,21 @@ export class MovimentacoesController {
     try {
       const parsed = VisitaCreateSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Dados inválidos', detalhes: parsed.error.format() });
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Dados inválidos',
+          detalhes: parsed.error.format(),
+        });
       }
 
       const { pacienteId, profissionalId, dataVisita, fase, observacoes } = parsed.data;
 
       const paciente = await this.pacienteRepo.findOne({ where: { id: pacienteId } });
       if (!paciente) return res.status(404).json({ error: 'Paciente não encontrada.' });
+      if (dataVisita < paciente.dataNascimento) {
+        return res.status(400).json({
+          error: 'A data da visita não pode ser anterior ao nascimento da paciente.',
+        });
+      }
 
       const visita = this.visitaRepo.create({
         pacienteId,
@@ -51,7 +59,10 @@ export class MovimentacoesController {
     try {
       const parsed = ConsultaCreateSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Dados inválidos', detalhes: parsed.error.format() });
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Dados inválidos',
+          detalhes: parsed.error.format(),
+        });
       }
 
       const { pacienteId, profissionalId, dataConsulta, pressaoArterial, pesoKg, alturaCm, fase, observacoes } =
@@ -59,6 +70,11 @@ export class MovimentacoesController {
 
       const paciente = await this.pacienteRepo.findOne({ where: { id: pacienteId } });
       if (!paciente) return res.status(404).json({ error: 'Paciente não encontrada.' });
+      if (dataConsulta < paciente.dum) {
+        return res.status(400).json({
+          error: 'A data da consulta não pode ser anterior à DUM da paciente.',
+        });
+      }
 
       // Cálculo da Idade Gestacional na data da consulta
       const ig = CalculosObstetricos.calcularIdadeGestacional(paciente.dum, dataConsulta);
@@ -86,13 +102,21 @@ export class MovimentacoesController {
     try {
       const parsed = VacinacaoCreateSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Dados inválidos', detalhes: parsed.error.format() });
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Dados inválidos',
+          detalhes: parsed.error.format(),
+        });
       }
 
       const { pacienteId, vacinaNomeTipo, dataAplicacao, dose } = parsed.data;
 
       const paciente = await this.pacienteRepo.findOne({ where: { id: pacienteId } });
       if (!paciente) return res.status(404).json({ error: 'Paciente não encontrada.' });
+      if (dataAplicacao < paciente.dum) {
+        return res.status(400).json({
+          error: 'A data de aplicação da vacina não pode ser anterior à DUM.',
+        });
+      }
 
       // Cálculo da Idade Gestacional na data da aplicação da dose
       const ig = CalculosObstetricos.calcularIdadeGestacional(paciente.dum, dataAplicacao);
@@ -116,13 +140,21 @@ export class MovimentacoesController {
     try {
       const parsed = AvaliacaoOdontoCreateSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Dados inválidos', detalhes: parsed.error.format() });
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Dados inválidos',
+          detalhes: parsed.error.format(),
+        });
       }
 
       const { pacienteId, profissionalId, dataAvaliacao, observacoes } = parsed.data;
 
       const paciente = await this.pacienteRepo.findOne({ where: { id: pacienteId } });
       if (!paciente) return res.status(404).json({ error: 'Paciente não encontrada.' });
+      if (dataAvaliacao < paciente.dum) {
+        return res.status(400).json({
+          error: 'A data da avaliação odontológica não pode ser anterior à DUM.',
+        });
+      }
 
       const odonto = this.odontoRepo.create({
         pacienteId,
