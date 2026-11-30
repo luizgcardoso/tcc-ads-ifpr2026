@@ -4,3 +4,4 @@ dist/
 *.sqlite-journal
 .env
 .DS_Store
+.vscode/
