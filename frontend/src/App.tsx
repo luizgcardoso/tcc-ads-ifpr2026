@@ -108,6 +108,7 @@ export const App: React.FC = () => {
 
   const [isNovoRegistroAberto, setIsNovoRegistroAberto] = useState(false);
   const [novoRegistroPacienteId, setNovoRegistroPacienteId] = useState<string | undefined>();
+  const [travarPacienteModal, setTravarPacienteModal] = useState(false);
   const [novoRegistroTab, setNovoRegistroTab] = useState<
     'visita' | 'consulta' | 'vacina' | 'odonto' | 'parto'
   >('visita');
@@ -126,12 +127,24 @@ export const App: React.FC = () => {
       setRelatorioAlertas(alerts);
       setResumoC3(c3);
 
-      // Validar se usuário em sessão ainda existe na base de profissionais
+      // Validar e sincronizar se usuário em sessão ainda existe e se seus dados foram alterados
       if (usuario?.profissionalId) {
-        const aindaExiste = profs.some((p) => p.id === usuario.profissionalId);
-        if (!aindaExiste) {
+        const profCorrespondente = profs.find((p) => p.id === usuario.profissionalId);
+        if (!profCorrespondente) {
           localStorage.removeItem('cegonha_usuario');
           setUsuario(null);
+        } else if (
+          profCorrespondente.nome !== usuario.nomeCompleto ||
+          profCorrespondente.cpf !== usuario.nomeUsuario
+        ) {
+          const usuarioAtualizado: UsuarioAutenticado = {
+            ...usuario,
+            nomeCompleto: profCorrespondente.nome,
+            nomeUsuario: profCorrespondente.cpf,
+            cargo: `ACS (${profCorrespondente.funcao})`,
+          };
+          localStorage.setItem('cegonha_usuario', JSON.stringify(usuarioAtualizado));
+          setUsuario(usuarioAtualizado);
         }
       }
 
@@ -255,9 +268,12 @@ export const App: React.FC = () => {
 
   const handleAbrirNovoRegistro = (
     pacienteId?: string,
-    tipo: 'visita' | 'consulta' | 'vacina' | 'odonto' | 'parto' = 'visita'
+    tipo: 'visita' | 'consulta' | 'vacina' | 'odonto' | 'parto' = 'visita',
+    travar?: boolean
   ) => {
-    setNovoRegistroPacienteId(pacienteId || pacienteSelecionadaId || undefined);
+    const idAlvo = pacienteId || pacienteSelecionadaId || undefined;
+    setNovoRegistroPacienteId(idAlvo);
+    setTravarPacienteModal(Boolean(travar || (pacienteId && (telaAtiva === 'ficha_gestante' || telaAtiva === 'ficha_puerpera' || telaAtiva === 'ficha_bebe'))));
     setNovoRegistroTab(tipo);
     setIsNovoRegistroAberto(true);
     setMenuAberto(false);
@@ -770,13 +786,23 @@ export const App: React.FC = () => {
         }}
         profissionalParaEditar={profissionalParaEditar}
         forcarFuncaoAcs={forcarFuncaoAcs}
-        onSuccess={async () => {
+        onSuccess={async (profSalvo) => {
           showNotification(
             'sucesso',
             profissionalParaEditar
               ? 'Dados do profissional atualizados!'
               : 'Profissional cadastrado com sucesso!'
           );
+          if (profSalvo && usuario && usuario.profissionalId === profSalvo.id) {
+            const usuarioAtualizado: UsuarioAutenticado = {
+              ...usuario,
+              nomeCompleto: profSalvo.nome,
+              nomeUsuario: profSalvo.cpf,
+              cargo: `ACS (${profSalvo.funcao})`,
+            };
+            localStorage.setItem('cegonha_usuario', JSON.stringify(usuarioAtualizado));
+            setUsuario(usuarioAtualizado);
+          }
           await carregarDados();
         }}
       />
@@ -793,6 +819,7 @@ export const App: React.FC = () => {
         profissionais={profissionais}
         initialPacienteId={novoRegistroPacienteId}
         initialTab={novoRegistroTab}
+        travarPaciente={travarPacienteModal}
       />
     </div>
   );

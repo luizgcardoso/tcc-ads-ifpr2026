@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Profissional, Paciente } from '../types';
 import { api } from '../services/api';
-import { formatarCPF, obterHojeYYYYMMDD } from '../utils/formatters';
+import { formatarCPF, obterHojeYYYYMMDD, validarCPF } from '../utils/formatters';
+import { buscarEnderecoPorCep } from '../services/viacep';
 import { ModalNovoResponsavel } from './ModalNovoResponsavel';
-import { ArrowRight, Check, X, AlertCircle, Sparkles, UserPlus } from 'lucide-react';
+import { ArrowRight, Check, X, AlertCircle, Sparkles, UserPlus, Loader2, CheckCircle2 } from 'lucide-react';
 
 interface WizardNovoPacienteProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const WizardNovoPaciente: React.FC<WizardNovoPacienteProps> = ({
 }) => {
   const [pagina, setPagina] = useState<1 | 2 | 3>(1);
   const [loading, setLoading] = useState(false);
+  const [loadingCep, setLoadingCep] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const hoje = obterHojeYYYYMMDD();
@@ -52,7 +54,34 @@ export const WizardNovoPaciente: React.FC<WizardNovoPacienteProps> = ({
   const [profissionalId, setProfissionalId] = useState('');
   const [possuiResponsaveis, setPossuiResponsaveis] = useState(false);
   const [responsavelNome, setResponsavelNome] = useState('');
+  const [responsavelTelefone, setResponsavelTelefone] = useState('');
+  const [observacoesResponsaveis, setObservacoesResponsaveis] = useState('');
   const [modalResponsavelAberto, setModalResponsavelAberto] = useState(false);
+
+  // Validação inline de CPF
+  const cpfLimpo = cpf.replace(/\D/g, '');
+  const cpfPreenchido = cpfLimpo.length === 11;
+  const isCpfValido = cpfPreenchido ? validarCPF(cpf) : null;
+
+  // Consulta automática ViaCEP ao preencher 8 dígitos
+  const handleCepChange = async (valor: string) => {
+    setCep(valor);
+    const digitos = valor.replace(/\D/g, '');
+    if (digitos.length === 8) {
+      setLoadingCep(true);
+      try {
+        const dados = await buscarEnderecoPorCep(digitos);
+        if (dados) {
+          if (dados.logradouro) setLogradouro(dados.logradouro);
+          if (dados.complemento && !complemento) setComplemento(dados.complemento);
+          if (dados.localidade) setCidade(dados.localidade);
+          if (dados.uf) setUf(dados.uf);
+        }
+      } finally {
+        setLoadingCep(false);
+      }
+    }
+  };
 
   const acsList = profissionais.filter((p) => p.funcao === 'ACS');
 
@@ -107,8 +136,12 @@ export const WizardNovoPaciente: React.FC<WizardNovoPacienteProps> = ({
         setErro('Informe o nome completo da paciente (mínimo 3 caracteres).');
         return;
       }
-      if (cpf.replace(/\D/g, '').length !== 11) {
+      if (cpfLimpo.length !== 11) {
         setErro('Informe os 11 dígitos do CPF da paciente.');
+        return;
+      }
+      if (!validarCPF(cpf)) {
+        setErro('O CPF informado para a paciente é inválido de acordo com o dígito verificador.');
         return;
       }
       if (!dataNascimento) {
@@ -270,17 +303,41 @@ export const WizardNovoPaciente: React.FC<WizardNovoPacienteProps> = ({
 
                     <div>
                       <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
-                        CPF (com validação) *
+                        CPF (com validação na hora) *
                       </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        required
-                        placeholder="000.000.000-00"
-                        value={cpf}
-                        onChange={(e) => setCpf(formatarCPF(e.target.value))}
-                        className="w-full px-3 py-2.5"
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          placeholder="000.000.000-00"
+                          value={cpf}
+                          onChange={(e) => setCpf(formatarCPF(e.target.value))}
+                          className={`w-full px-3 py-2.5 pr-9 ${
+                            isCpfValido === true
+                              ? 'border-emerald-500 focus:border-emerald-600'
+                              : isCpfValido === false
+                              ? 'border-red-500 focus:border-red-600'
+                              : ''
+                          }`}
+                        />
+                        {isCpfValido === true && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 absolute right-3 top-3" />
+                        )}
+                        {isCpfValido === false && (
+                          <AlertCircle className="w-4 h-4 text-red-600 absolute right-3 top-3" />
+                        )}
+                      </div>
+                      {isCpfValido === false && (
+                        <p className="text-[11px] text-red-600 font-medium mt-1">
+                          Dígito verificador do CPF inválido.
+                        </p>
+                      )}
+                      {isCpfValido === true && (
+                        <p className="text-[11px] text-emerald-600 font-medium mt-1">
+                          CPF válido.
+                        </p>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
@@ -350,15 +407,21 @@ export const WizardNovoPaciente: React.FC<WizardNovoPacienteProps> = ({
                     <div className="grid grid-cols-3 gap-3">
                       <div className="col-span-1">
                         <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
-                          CEP
+                          CEP (ViaCEP)
                         </label>
-                        <input
-                          type="text"
-                          placeholder="87500-000"
-                          value={cep}
-                          onChange={(e) => setCep(e.target.value)}
-                          className="w-full px-3 py-2.5"
-                        />
+                        <div className="relative">
+                          <input
+                            type="text"
+                            placeholder="87500-000"
+                            value={cep}
+                            onChange={(e) => handleCepChange(e.target.value)}
+                            className="w-full px-3 py-2.5"
+                          />
+                          {loadingCep && (
+                            <Loader2 className="w-4 h-4 text-[#1351b4] animate-spin absolute right-2.5 top-3" />
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-500">Auto-busca ao digitar</span>
                       </div>
 
                       <div className="col-span-2">
@@ -519,7 +582,7 @@ export const WizardNovoPaciente: React.FC<WizardNovoPacienteProps> = ({
                       </select>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-200 dark:border-slate-700/80 space-y-2">
+                    <div className="pt-2 border-t border-slate-200 dark:border-slate-700/80 space-y-3">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
                           type="checkbox"
@@ -527,25 +590,62 @@ export const WizardNovoPaciente: React.FC<WizardNovoPacienteProps> = ({
                           onChange={(e) => setPossuiResponsaveis(e.target.checked)}
                           className="w-4 h-4 rounded-sm"
                         />
-                        <span className="text-slate-700 dark:text-slate-300 font-medium">
-                          Possui Responsáveis
+                        <span className="text-slate-700 dark:text-slate-300 font-bold">
+                          Possui Responsável Familiar / Cuidador
                         </span>
                       </label>
 
                       {possuiResponsaveis && (
-                        <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
-                          <span className="text-slate-600 dark:text-slate-400">
-                            {responsavelNome
-                              ? `Responsável: ${responsavelNome}`
-                              : 'Nenhum responsável cadastrado'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setModalResponsavelAberto(true)}
-                            className="px-3 py-1.5 bg-[#1351b4] hover:bg-[#0c326f] text-white font-semibold rounded-lg text-[11px] transition-colors"
-                          >
-                            Cadastrar Responsável
-                          </button>
+                        <div className="bg-slate-50 dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                                Nome do Responsável
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="Nome completo"
+                                value={responsavelNome}
+                                onChange={(e) => setResponsavelNome(e.target.value)}
+                                className="w-full px-2.5 py-1.5"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                                Telefone de Contato
+                              </label>
+                              <input
+                                type="tel"
+                                placeholder="(00) 00000-0000"
+                                value={responsavelTelefone}
+                                onChange={(e) => setResponsavelTelefone(e.target.value)}
+                                className="w-full px-2.5 py-1.5"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                              Observações / Vínculo Familiar
+                            </label>
+                            <textarea
+                              rows={2}
+                              placeholder="Ex: Mãe / Parceiro reside junto, contato para emergência..."
+                              value={observacoesResponsaveis}
+                              onChange={(e) => setObservacoesResponsaveis(e.target.value)}
+                              className="w-full px-2.5 py-1.5"
+                            />
+                          </div>
+
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setModalResponsavelAberto(true)}
+                              className="text-[11px] text-[#1351b4] dark:text-indigo-400 font-semibold hover:underline"
+                            >
+                              + Preencher detalhes de endereço do responsável
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>

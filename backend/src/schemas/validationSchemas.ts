@@ -48,6 +48,35 @@ export const DataPassadaOuHojeSchema = (campoNome: string) =>
     });
 
 /**
+ * Retorna a data máxima de nascimento para quem tem no mínimo idadeMinimaAnos (ex: 18 anos)
+ */
+export function obterDataMaximaParaIdadeMinima(idadeMinimaAnos: number): string {
+  const agora = new Date();
+  const ano = agora.getFullYear() - idadeMinimaAnos;
+  const mes = String(agora.getMonth() + 1).padStart(2, '0');
+  const dia = String(agora.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
+}
+
+export const DataNascimentoProfissionalSchema = (campoNome: string = 'Data de nascimento do profissional') =>
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, `${campoNome} deve estar no formato YYYY-MM-DD.`)
+    .refine(isDataValidaReal, { message: `${campoNome} informada não é uma data válida.` })
+    .refine(isDataNaoFutura, {
+      message: `${campoNome} não pode ser maior que a data atual.`,
+    })
+    .refine(
+      (dataStr) => dataStr <= obterDataMaximaParaIdadeMinima(18),
+      {
+        message: 'O profissional de saúde (ACS) deve ter no mínimo 18 anos de idade.',
+      }
+    )
+    .refine((d) => d >= '1900-01-01', {
+      message: `${campoNome} deve ser posterior a 1900.`,
+    });
+
+/**
  * Validador oficial de CPF (dígitos verificadores módulo 11)
  */
 export function validarCPF(cpf: string): boolean {
@@ -87,7 +116,7 @@ export const ProfissionalCreateSchema = z.object({
   nome: z.string().trim().min(3, 'Nome deve ter no mínimo 3 caracteres'),
   cpf: CpfSchema,
   funcao: z.nativeEnum(FuncaoProfissional),
-  dataNascimento: DataPassadaOuHojeSchema('Data de nascimento').optional(),
+  dataNascimento: DataNascimentoProfissionalSchema('Data de nascimento').optional(),
 });
 
 export const ProfissionalUpdateSchema = ProfissionalCreateSchema.partial();

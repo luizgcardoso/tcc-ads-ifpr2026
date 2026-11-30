@@ -45,15 +45,17 @@ export async function bootstrap() {
     console.log("🔄 Inicializando DataSource do Sistema Cegonha...");
     await AppDataSource.initialize();
     console.log("✅ Banco de dados conectado com sucesso!");
-    /*
+
     // Se o banco estiver vazio, executar seed inicial
     const pacRepo = AppDataSource.getRepository(Paciente);
     const count = await pacRepo.count();
     if (count === 0) {
-      console.log('📦 Base de dados sem registros. Executando seed de demonstração...');
+      console.log(
+        "📦 Base de dados sem registros. Executando seed de demonstração...",
+      );
       await runSeed();
     }
-*/
+
     const server = app.listen(PORT, () => {
       console.log(`🚀 Servidor Sistema Cegonha rodando na porta ${PORT}`);
       console.log(`🔗 API Base: http://localhost:${PORT}/api`);

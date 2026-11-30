@@ -12,6 +12,7 @@ interface NovoRegistroModalProps {
   profissionais: Profissional[];
   initialPacienteId?: string;
   initialTab?: 'visita' | 'consulta' | 'vacina' | 'odonto' | 'parto';
+  travarPaciente?: boolean;
 }
 
 export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
@@ -22,6 +23,7 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
   profissionais,
   initialPacienteId,
   initialTab = 'visita',
+  travarPaciente = false,
 }) => {
   const hoje = obterHojeYYYYMMDD();
   const [tab, setTab] = useState<'visita' | 'consulta' | 'vacina' | 'odonto' | 'parto'>(initialTab);
@@ -45,6 +47,9 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
+  const pacienteSelecionado = pacientes.find((p) => p.id === pacienteId);
+  const isPuerpera = pacienteSelecionado?.status === 'PUERPERA';
+
   useEffect(() => {
     if (isOpen) {
       setErro(null);
@@ -53,6 +58,17 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
       if (initialTab) setTab(initialTab);
     }
   }, [isOpen, initialPacienteId, initialTab, hoje]);
+
+  // Se a paciente for puérpera (ou mudar para puérpera), travar fase em PUERPERA
+  useEffect(() => {
+    if (isPuerpera) {
+      setFase('PUERPERA');
+      // Puérpera não pode registrar parto novamente
+      if (tab === 'parto') {
+        setTab('visita');
+      }
+    }
+  }, [isPuerpera, tab]);
 
   useEffect(() => {
     let filtrados: Profissional[] = [];
@@ -221,12 +237,16 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
 
           <button
             type="button"
-            onClick={() => setTab('parto')}
+            disabled={isPuerpera}
+            onClick={() => !isPuerpera && setTab('parto')}
             className={`flex-1 py-2 px-2 text-[11px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
-              tab === 'parto'
+              isPuerpera
+                ? 'opacity-40 cursor-not-allowed text-slate-400'
+                : tab === 'parto'
                 ? 'bg-white dark:bg-slate-800 text-pink-700 dark:text-pink-300 shadow-xs border border-slate-200 dark:border-slate-700'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
+            title={isPuerpera ? 'Paciente já teve o parto registrado (Puérpera)' : 'Registrar parto'}
           >
             <Baby className="w-3.5 h-3.5" />
             <span>Parto</span>
@@ -242,14 +262,26 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
           )}
 
           <div>
-            <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
-              Paciente *
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase">
+                Paciente {travarPaciente && '(Fixado na paciente atual)'} *
+              </label>
+              {isPuerpera && (
+                <span className="text-[10px] bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 px-2 py-0.5 rounded font-bold uppercase">
+                  Status: Puérpera
+                </span>
+              )}
+            </div>
             <select
               value={pacienteId}
+              disabled={travarPaciente}
               onChange={(e) => setPacienteId(e.target.value)}
               required
-              className="w-full px-3 py-2"
+              className={`w-full px-3 py-2 ${
+                travarPaciente
+                  ? 'bg-slate-100 dark:bg-slate-900/80 cursor-not-allowed opacity-90 border-slate-300'
+                  : ''
+              }`}
             >
               <option value="">Selecione a gestante ou puérpera...</option>
               {pacientes.map((p) => (
@@ -258,6 +290,11 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
                 </option>
               ))}
             </select>
+            {travarPaciente && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Atendimento vinculado exclusivamente à paciente em detalhamento.
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -302,15 +339,20 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
                 Fase do Acompanhamento *
               </label>
               <div className="flex gap-4">
-                <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300">
+                <label
+                  className={`flex items-center gap-1.5 text-slate-700 dark:text-slate-300 ${
+                    isPuerpera ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
                   <input
                     type="radio"
                     name="fase"
                     value="GESTANTE"
+                    disabled={isPuerpera}
                     checked={fase === 'GESTANTE'}
-                    onChange={() => setFase('GESTANTE')}
+                    onChange={() => !isPuerpera && setFase('GESTANTE')}
                   />
-                  <span>Gestação</span>
+                  <span>Gestação {isPuerpera && '(Bloqueado após parto)'}</span>
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300">
                   <input
@@ -320,9 +362,16 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
                     checked={fase === 'PUERPERA'}
                     onChange={() => setFase('PUERPERA')}
                   />
-                  <span>Puerpério</span>
+                  <span className="font-semibold text-purple-700 dark:text-purple-300">
+                    Puerpério
+                  </span>
                 </label>
               </div>
+              {isPuerpera && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1 font-medium">
+                  A paciente já concluiu a gestação e está em acompanhamento puerperal. Registros gestacionais estão desabilitados.
+                </p>
+              )}
             </div>
           )}
 

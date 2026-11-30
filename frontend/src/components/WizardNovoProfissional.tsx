@@ -1,8 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { FuncaoProfissional, Profissional } from '../types';
 import { api } from '../services/api';
-import { formatarCPF, obterHojeYYYYMMDD } from '../utils/formatters';
-import { ArrowRight, Check, X, AlertCircle } from 'lucide-react';
+import { buscarEnderecoPorCep } from '../services/viacep';
+import {
+  formatarCPF,
+  obterHojeYYYYMMDD,
+  obterDataMaximaIdade,
+  validarCPF,
+} from '../utils/formatters';
+import { ArrowRight, Check, X, AlertCircle, Loader2, CheckCircle2 } from 'lucide-react';
 
 interface WizardNovoProfissionalProps {
   isOpen: boolean;
@@ -21,9 +27,11 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
 }) => {
   const [pagina, setPagina] = useState<1 | 2 | 3>(1);
   const [loading, setLoading] = useState(false);
+  const [loadingCep, setLoadingCep] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const hoje = obterHojeYYYYMMDD();
+  const maxDataNascimento18 = obterDataMaximaIdade(18);
 
   // Página 1: Dados Gerais
   const [nome, setNome] = useState('');
@@ -46,6 +54,11 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
   const [funcao, setFuncao] = useState<FuncaoProfissional>('ACS');
   const [equipe, setEquipe] = useState('ESF Microárea 01');
 
+  // Validação inline de CPF
+  const cpfLimpo = cpf.replace(/\D/g, '');
+  const cpfPreenchido = cpfLimpo.length === 11;
+  const isCpfValido = cpfPreenchido ? validarCPF(cpf) : null;
+
   useEffect(() => {
     if (isOpen) {
       setPagina(1);
@@ -63,6 +76,26 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
     }
   }, [isOpen, profissionalParaEditar, forcarFuncaoAcs]);
 
+  // Consulta automática ViaCEP ao preencher 8 dígitos
+  const handleCepChange = async (valor: string) => {
+    setCep(valor);
+    const digitos = valor.replace(/\D/g, '');
+    if (digitos.length === 8) {
+      setLoadingCep(true);
+      try {
+        const dados = await buscarEnderecoPorCep(digitos);
+        if (dados) {
+          if (dados.logradouro) setLogradouro(dados.logradouro);
+          if (dados.complemento && !complemento) setComplemento(dados.complemento);
+          if (dados.localidade) setCidade(dados.localidade);
+          if (dados.uf) setUf(dados.uf);
+        }
+      } finally {
+        setLoadingCep(false);
+      }
+    }
+  };
+
   if (!isOpen) return null;
 
   const proximaPagina = () => {
@@ -72,13 +105,23 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
         setErro('Informe o nome completo (mínimo 3 caracteres).');
         return;
       }
-      if (cpf.replace(/\D/g, '').length !== 11) {
+      if (cpfLimpo.length !== 11) {
         setErro('Informe os 11 dígitos do CPF.');
         return;
       }
-      if (nascimento && nascimento > hoje) {
-        setErro('A data de nascimento não pode ser maior que a data atual.');
+      if (!validarCPF(cpf)) {
+        setErro('O CPF informado é inválido de acordo com o dígito verificador.');
         return;
+      }
+      if (nascimento) {
+        if (nascimento > hoje) {
+          setErro('A data de nascimento não pode ser maior que a data atual.');
+          return;
+        }
+        if (nascimento > maxDataNascimento18) {
+          setErro('O profissional de saúde (ACS) deve ter no mínimo 18 anos de idade.');
+          return;
+        }
       }
     }
     setPagina((prev) => Math.min(3, prev + 1) as any);
@@ -91,8 +134,18 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
 
   const handleSalvar = async () => {
     setErro(null);
-    if (nascimento && nascimento > hoje) {
-      setErro('A data de nascimento não pode ser maior que a data atual.');
+    if (nascimento) {
+      if (nascimento > hoje) {
+        setErro('A data de nascimento não pode ser maior que a data atual.');
+        return;
+      }
+      if (nascimento > maxDataNascimento18) {
+        setErro('O profissional de saúde (ACS) deve ter no mínimo 18 anos de idade.');
+        return;
+      }
+    }
+    if (!validarCPF(cpf)) {
+      setErro('O CPF informado é inválido.');
       return;
     }
 
@@ -174,31 +227,58 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
 
               <div>
                 <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
-                  CPF (com validação) *
+                  CPF (com validação na hora) *
                 </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  placeholder="000.000.000-00"
-                  value={cpf}
-                  onChange={(e) => setCpf(formatarCPF(e.target.value))}
-                  className="w-full px-3 py-2.5"
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    placeholder="000.000.000-00"
+                    value={cpf}
+                    onChange={(e) => setCpf(formatarCPF(e.target.value))}
+                    className={`w-full px-3 py-2.5 pr-9 ${
+                      isCpfValido === true
+                        ? 'border-emerald-500 focus:border-emerald-600'
+                        : isCpfValido === false
+                        ? 'border-red-500 focus:border-red-600'
+                        : ''
+                    }`}
+                  />
+                  {isCpfValido === true && (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 absolute right-3 top-3" />
+                  )}
+                  {isCpfValido === false && (
+                    <AlertCircle className="w-4 h-4 text-red-600 absolute right-3 top-3" />
+                  )}
+                </div>
+                {isCpfValido === false && (
+                  <p className="text-[11px] text-red-600 font-medium mt-1">
+                    Dígito verificador do CPF inválido.
+                  </p>
+                )}
+                {isCpfValido === true && (
+                  <p className="text-[11px] text-emerald-600 font-medium mt-1">
+                    CPF válido.
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
-                    Nascimento
+                    Nascimento (mínimo 18 anos)
                   </label>
                   <input
                     type="date"
-                    max={hoje}
+                    max={maxDataNascimento18}
                     value={nascimento}
                     onChange={(e) => setNascimento(e.target.value)}
                     className="w-full px-3 py-2.5"
                   />
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Não pode ser menor de 18 anos
+                  </span>
                 </div>
 
                 <div>
@@ -254,15 +334,21 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-1">
                   <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
-                    CEP
+                    CEP (ViaCEP)
                   </label>
-                  <input
-                    type="text"
-                    placeholder="87500-000"
-                    value={cep}
-                    onChange={(e) => setCep(e.target.value)}
-                    className="w-full px-3 py-2.5"
-                  />
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="87500-000"
+                      value={cep}
+                      onChange={(e) => handleCepChange(e.target.value)}
+                      className="w-full px-3 py-2.5"
+                    />
+                    {loadingCep && (
+                      <Loader2 className="w-4 h-4 text-[#1351b4] animate-spin absolute right-2.5 top-3" />
+                    )}
+                  </div>
+                  <span className="text-[10px] text-slate-500">Auto-busca ao digitar</span>
                 </div>
 
                 <div className="col-span-2">

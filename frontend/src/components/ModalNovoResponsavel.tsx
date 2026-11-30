@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
+import { buscarEnderecoPorCep } from '../services/viacep';
 
 interface ModalNovoResponsavelProps {
   isOpen: boolean;
   onClose: () => void;
-  onSalvar: (responsavel: { nome: string; parentesco: string }) => void;
+  onSalvar: (responsavel: { nome: string; parentesco: string; telefone?: string }) => void;
 }
 
 export const ModalNovoResponsavel: React.FC<ModalNovoResponsavelProps> = ({
@@ -14,17 +15,36 @@ export const ModalNovoResponsavel: React.FC<ModalNovoResponsavelProps> = ({
 }) => {
   const [nome, setNome] = useState('');
   const [parentesco, setParentesco] = useState('Mãe');
+  const [telefone, setTelefone] = useState('');
   const [cep, setCep] = useState('');
   const [logradouro, setLogradouro] = useState('');
   const [numero, setNumero] = useState('');
   const [complemento, setComplemento] = useState('');
+  const [loadingCep, setLoadingCep] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleCepChange = async (valor: string) => {
+    setCep(valor);
+    const digitos = valor.replace(/\D/g, '');
+    if (digitos.length === 8) {
+      setLoadingCep(true);
+      try {
+        const dados = await buscarEnderecoPorCep(digitos);
+        if (dados) {
+          if (dados.logradouro) setLogradouro(dados.logradouro);
+          if (dados.complemento && !complemento) setComplemento(dados.complemento);
+        }
+      } finally {
+        setLoadingCep(false);
+      }
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nome.trim()) return;
-    onSalvar({ nome, parentesco });
+    onSalvar({ nome, parentesco, telefone });
     onClose();
   };
 
@@ -61,36 +81,55 @@ export const ModalNovoResponsavel: React.FC<ModalNovoResponsavelProps> = ({
             />
           </div>
 
-          <div>
-            <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
-              Grau de Parentesco *
-            </label>
-            <select
-              value={parentesco}
-              onChange={(e) => setParentesco(e.target.value)}
-              className="w-full px-3 py-2"
-            >
-              <option value="Mãe">Mãe</option>
-              <option value="Pai">Pai</option>
-              <option value="Avó / Avô">Avó / Avô</option>
-              <option value="Tia / Tio">Tia / Tio</option>
-              <option value="Cônjuge / Parceiro">Cônjuge / Parceiro</option>
-              <option value="Responsável Legal">Responsável Legal</option>
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                Grau de Parentesco *
+              </label>
+              <select
+                value={parentesco}
+                onChange={(e) => setParentesco(e.target.value)}
+                className="w-full px-3 py-2"
+              >
+                <option value="Mãe">Mãe</option>
+                <option value="Pai">Pai</option>
+                <option value="Avó / Avô">Avó / Avô</option>
+                <option value="Tia / Tio">Tia / Tio</option>
+                <option value="Cônjuge / Parceiro">Cônjuge / Parceiro</option>
+                <option value="Responsável Legal">Responsável Legal</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
+                Telefone
+              </label>
+              <input
+                type="tel"
+                placeholder="(00) 00000-0000"
+                value={telefone}
+                onChange={(e) => setTelefone(e.target.value)}
+                className="w-full px-3 py-2"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
-                CEP
+                CEP (ViaCEP)
               </label>
-              <input
-                type="text"
-                placeholder="87500-000"
-                value={cep}
-                onChange={(e) => setCep(e.target.value)}
-                className="w-full px-3 py-2"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="87500-000"
+                  value={cep}
+                  onChange={(e) => handleCepChange(e.target.value)}
+                  className="w-full px-3 py-2"
+                />
+                {loadingCep && (
+                  <Loader2 className="w-3.5 h-3.5 text-[#1351b4] animate-spin absolute right-2 top-2.5" />
+                )}
+              </div>
             </div>
             <div className="col-span-2">
               <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">

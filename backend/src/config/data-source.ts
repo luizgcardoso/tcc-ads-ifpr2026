@@ -14,28 +14,28 @@ import { AvaliacaoOdontologica } from "../entities/AvaliacaoOdontologica";
 const isPostgres = process.env.DB_TYPE === "postgres";
 
 export const AppDataSource = new DataSource(
-  /* isPostgres
-    ?*/ {
-    type: "postgres",
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT),
-    username: process.env.DB_USERNAME,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_DATABASE,
-    synchronize: true,
-    logging: false,
-    entities: [
-      Profissional,
-      Paciente,
-      Bebe,
-      Vacina,
-      Visita,
-      Consulta,
-      Vacinacao,
-      AvaliacaoOdontologica,
-    ],
-  },
-  /*: {
+  isPostgres
+    ? {
+        type: "postgres",
+        host: process.env.DB_HOST,
+        port: Number(process.env.DB_PORT),
+        username: process.env.DB_USERNAME,
+        password: process.env.DB_PASSWORD,
+        database: process.env.DB_DATABASE,
+        synchronize: true,
+        logging: false,
+        entities: [
+          Profissional,
+          Paciente,
+          Bebe,
+          Vacina,
+          Visita,
+          Consulta,
+          Vacinacao,
+          AvaliacaoOdontologica,
+        ],
+      }
+    : {
         type: "sqlite",
         database: process.env.DB_DATABASE || "sistema_cegonha.sqlite",
         synchronize: true,
@@ -50,5 +50,5 @@ export const AppDataSource = new DataSource(
           Vacinacao,
           AvaliacaoOdontologica,
         ],
-      },*/
+      },
 );

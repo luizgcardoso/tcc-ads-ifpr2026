@@ -175,7 +175,7 @@ describe('API REST do Sistema Cegonha (AI-DLC Gate 3)', () => {
     assert.ok(resNascFutura.data.error.includes('maior que a data atual'));
   });
 
-  it('POST /api/profissionais deve rejeitar dataNascimento maior que a data atual', async () => {
+  it('POST /api/profissionais deve rejeitar dataNascimento maior que a data atual ou menor de 18 anos', async () => {
     const amanha = new Date();
     amanha.setDate(amanha.getDate() + 2);
     const dataFutura = amanha.toISOString().split('T')[0];
@@ -191,5 +191,22 @@ describe('API REST do Sistema Cegonha (AI-DLC Gate 3)', () => {
     });
     assert.strictEqual(res.status, 400);
     assert.ok(res.data.error.includes('maior que a data atual'));
+
+    // Teste menor de 18 anos (ex: 15 anos)
+    const data15AnosAtras = new Date();
+    data15AnosAtras.setFullYear(data15AnosAtras.getFullYear() - 15);
+    const dataMenor18 = data15AnosAtras.toISOString().split('T')[0];
+
+    const resMenor = await makeRequest('/api/profissionais', {
+      method: 'POST',
+      body: {
+        nome: 'Profissional Menor de Idade',
+        cpf: '52998224725',
+        funcao: 'ACS',
+        dataNascimento: dataMenor18,
+      },
+    });
+    assert.strictEqual(resMenor.status, 400);
+    assert.ok(resMenor.data.error.includes('18 anos'));
   });
 });

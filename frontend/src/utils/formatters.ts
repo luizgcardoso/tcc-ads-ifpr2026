@@ -26,6 +26,36 @@ export function obterHojeYYYYMMDD(): string {
   return `${ano}-${mes}-${dia}`;
 }
 
+export function obterDataMaximaIdade(idadeMinimaAnos: number): string {
+  const agora = new Date();
+  const ano = agora.getFullYear() - idadeMinimaAnos;
+  const mes = String(agora.getMonth() + 1).padStart(2, '0');
+  const dia = String(agora.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
+}
+
+export function validarCPF(cpf: string): boolean {
+  const limpo = cpf.replace(/\D/g, '');
+  if (limpo.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(limpo)) return false;
+
+  let soma = 0;
+  for (let i = 0; i < 9; i++) {
+    soma += parseInt(limpo.charAt(i), 10) * (10 - i);
+  }
+  let resto = (soma * 10) % 11;
+  if (resto === 10 || resto === 11) resto = 0;
+  if (resto !== parseInt(limpo.charAt(9), 10)) return false;
+
+  soma = 0;
+  for (let i = 0; i < 10; i++) {
+    soma += parseInt(limpo.charAt(i), 10) * (11 - i);
+  }
+  resto = (soma * 10) % 11;
+  if (resto === 10 || resto === 11) resto = 0;
+  return resto === parseInt(limpo.charAt(10), 10);
+}
+
 export function formatarDataBR(dataStr?: string): string {
   if (!dataStr || !/^\d{4}-\d{2}-\d{2}/.test(dataStr)) return dataStr || 'Não informada';
   const [ano, mes, dia] = dataStr.slice(0, 10).split('-');
