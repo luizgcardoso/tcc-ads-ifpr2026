@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Paciente, Profissional, FaseAcompanhamento } from '../types';
 import { api } from '../services/api';
 import { formatarCPF, obterHojeYYYYMMDD } from '../utils/formatters';
-import { X, Activity, Clock, Syringe, Smile, Baby, AlertCircle, Check } from 'lucide-react';
+import { X, Activity, Clock, Syringe, Smile, Baby, AlertCircle, Check, Search, UserCheck } from 'lucide-react';
 
 interface NovoRegistroModalProps {
   isOpen: boolean;
@@ -46,6 +46,7 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
 
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [buscaPacienteTexto, setBuscaPacienteTexto] = useState('');
 
   const pacienteSelecionado = pacientes.find((p) => p.id === pacienteId);
   const isPuerpera = pacienteSelecionado?.status === 'PUERPERA';
@@ -55,10 +56,26 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
     if (isOpen) {
       setErro(null);
       setDataEvento(hoje);
+      setBuscaPacienteTexto('');
       if (initialPacienteId) setPacienteId(initialPacienteId);
       if (initialTab) setTab(initialTab);
     }
   }, [isOpen, initialPacienteId, initialTab, hoje]);
+
+  // Filtro dinâmico por Nome ou CPF digitados
+  const pacientesFiltrados = useMemo(() => {
+    const termo = buscaPacienteTexto.trim().toLowerCase();
+    const termoDigitos = buscaPacienteTexto.replace(/\D/g, '');
+    if (!termo) return pacientes;
+
+    return pacientes.filter((p) => {
+      const matchNome = p.nome.toLowerCase().includes(termo);
+      const matchCpf = termoDigitos
+        ? p.cpf.replace(/\D/g, '').includes(termoDigitos)
+        : false;
+      return matchNome || matchCpf;
+    });
+  }, [pacientes, buscaPacienteTexto]);
 
   // Se a paciente for puérpera, travar em PUERPERA e bloquear parto. Se for gestante, travar em GESTANTE e bloquear puerpério.
   useEffect(() => {
@@ -273,25 +290,83 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
                   Status: Puérpera
                 </span>
               )}
+              {isGestante && (
+                <span className="text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded font-bold uppercase">
+                  Status: Gestante
+                </span>
+              )}
             </div>
-            <select
-              value={pacienteId}
-              disabled={travarPaciente}
-              onChange={(e) => setPacienteId(e.target.value)}
-              required
-              className={`w-full px-3 py-2 ${
-                travarPaciente
-                  ? 'bg-slate-100 dark:bg-slate-900/80 cursor-not-allowed opacity-90 border-slate-300'
-                  : ''
-              }`}
-            >
-              <option value="">Selecione a gestante ou puérpera...</option>
-              {pacientes.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nome} ({p.status} - CPF: {formatarCPF(p.cpf)})
-                </option>
-              ))}
-            </select>
+
+            {travarPaciente ? (
+              <div className="p-3 bg-slate-100 dark:bg-slate-900/80 border border-slate-300 dark:border-slate-700 rounded-xl flex items-center justify-between">
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {pacienteSelecionado?.nome || 'Paciente Selecionada'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    CPF: {pacienteSelecionado ? formatarCPF(pacienteSelecionado.cpf) : ''} • {pacienteSelecionado?.status}
+                  </p>
+                </div>
+                <UserCheck className="w-5 h-5 text-emerald-600 dark:text-teal-400" />
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {/* Campo de texto para busca por Nome ou CPF */}
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="Digite o nome ou CPF para filtrar..."
+                    value={buscaPacienteTexto}
+                    onChange={(e) => setBuscaPacienteTexto(e.target.value)}
+                    className="w-full pl-8 pr-3 py-2 text-xs"
+                  />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                  {buscaPacienteTexto && (
+                    <button
+                      type="button"
+                      onClick={() => setBuscaPacienteTexto('')}
+                      className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+
+                {/* Seleção do paciente filtrado */}
+                <div className="max-h-36 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                  {pacientesFiltrados.length === 0 ? (
+                    <div className="p-3 text-center text-slate-500 text-[11px]">
+                      Nenhuma paciente encontrada para "{buscaPacienteTexto}".
+                    </div>
+                  ) : (
+                    pacientesFiltrados.map((p) => {
+                      const selecionada = p.id === pacienteId;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setPacienteId(p.id)}
+                          className={`w-full p-2.5 text-left text-xs flex items-center justify-between transition-colors ${
+                            selecionada
+                              ? 'bg-blue-50 dark:bg-slate-800 border-l-4 border-[#1351b4] text-[#1351b4] dark:text-teal-300 font-bold'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-800 dark:text-slate-200'
+                          }`}
+                        >
+                          <div>
+                            <p className="leading-tight">{p.nome}</p>
+                            <p className="text-[10px] text-slate-500 font-normal">
+                              CPF: {formatarCPF(p.cpf)} • {p.status}
+                            </p>
+                          </div>
+                          {selecionada && <Check className="w-4 h-4 text-[#1351b4] dark:text-teal-400 shrink-0" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+
             {travarPaciente && (
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                 Atendimento vinculado exclusivamente à paciente em detalhamento.

@@ -146,7 +146,7 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
 
           <div>
             <label className="block text-slate-700 dark:text-slate-300 font-bold uppercase mb-1">
-              CPF (com validação na hora) *
+              CPF *
             </label>
             <div className="relative">
               <input
@@ -173,11 +173,11 @@ export const WizardNovoProfissional: React.FC<WizardNovoProfissionalProps> = ({
             </div>
             {isCpfValido === false && (
               <p className="text-[11px] text-red-600 font-medium mt-1">
-                Dígito verificador do CPF inválido.
+                CPF inválido.
               </p>
             )}
             {isCpfValido === true && (
-              <p className="text-[11px] text-emerald-600 font-medium mt-1">CPF válido.</p>
+              <p className="text-[11px] text-emerald-600 font-medium mt-1"></p>
             )}
           </div>
 
