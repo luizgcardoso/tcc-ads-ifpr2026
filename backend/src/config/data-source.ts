@@ -5,7 +5,6 @@ import { DataSource } from "typeorm";
 import { Profissional } from "../entities/Profissional";
 import { Paciente } from "../entities/Paciente";
 import { Bebe } from "../entities/Bebe";
-import { Vacina } from "../entities/Vacina";
 import { Visita } from "../entities/Visita";
 import { Consulta } from "../entities/Consulta";
 import { Vacinacao } from "../entities/Vacinacao";
@@ -28,7 +27,6 @@ export const AppDataSource = new DataSource(
           Profissional,
           Paciente,
           Bebe,
-          Vacina,
           Visita,
           Consulta,
           Vacinacao,
@@ -44,7 +42,6 @@ export const AppDataSource = new DataSource(
           Profissional,
           Paciente,
           Bebe,
-          Vacina,
           Visita,
           Consulta,
           Vacinacao,

@@ -6,7 +6,6 @@ import { Visita, FaseAcompanhamento } from '../entities/Visita';
 import { Consulta } from '../entities/Consulta';
 import { Vacinacao } from '../entities/Vacinacao';
 import { AvaliacaoOdontologica } from '../entities/AvaliacaoOdontologica';
-import { Vacina } from '../entities/Vacina';
 import { CalculosObstetricos } from '../services/CalculosObstetricos';
 
 export async function runSeed() {
@@ -20,7 +19,6 @@ export async function runSeed() {
   const visitaRepo = AppDataSource.getRepository(Visita);
   const consRepo = AppDataSource.getRepository(Consulta);
   const vacRepo = AppDataSource.getRepository(Vacinacao);
-  const vacPadraoRepo = AppDataSource.getRepository(Vacina);
   const odontoRepo = AppDataSource.getRepository(AvaliacaoOdontologica);
 
   // Limpar tabelas existentes para garantir estado limpo e determinístico
@@ -31,14 +29,8 @@ export async function runSeed() {
   await bebeRepo.clear();
   await pacRepo.clear();
   await profRepo.clear();
-  await vacPadraoRepo.clear();
 
   console.log('🌱 Populando dados primários do Sistema Cegonha...');
-
-  // 1. Vacinas Padrão
-  for (const nome of ['dTpa', 'VSR', 'Hepatite B', 'Influenza']) {
-    await vacPadraoRepo.save(vacPadraoRepo.create({ nomeVacinaTipo: nome }));
-  }
 
   // 2. Profissionais da ESF (Estratégia Saúde da Família)
   const acsAna = await profRepo.save(
