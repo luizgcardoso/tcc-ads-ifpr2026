@@ -77,6 +77,7 @@ export const App: React.FC = () => {
   // Navegação e Menu Hambúrguer
   const [telaAtiva, setTelaAtiva] = useState<TelaAtiva>('dashboard');
   const [menuAberto, setMenuAberto] = useState(false);
+  const [menuAcoesMobileAberto, setMenuAcoesMobileAberto] = useState(false);
   const [filtroTipoBusca, setFiltroTipoBusca] = useState<
     'TODOS' | 'GESTANTE' | 'PUERPERA' | 'BEBE'
   >('TODOS');
@@ -721,15 +722,87 @@ export const App: React.FC = () => {
           <span className="text-[10px]">Pacientes</span>
         </button>
 
-        <button
-          onClick={handleAbrirNovaPaciente}
-          className="flex flex-col items-center justify-center flex-1 py-1 text-[#168821] dark:text-teal-400"
-        >
-          <div className="w-10 h-10 rounded-full bg-[#168821] dark:bg-teal-600 text-white flex items-center justify-center shadow-md -mt-5 mb-0.5">
-            <Plus className="w-5 h-5" />
-          </div>
-          <span className="text-[10px] font-bold">Nova</span>
-        </button>
+        <div className="relative flex-1 flex flex-col items-center justify-center">
+          <button
+            onClick={() => setMenuAcoesMobileAberto((v) => !v)}
+            aria-label="Opções de Novo Cadastro ou Atendimento"
+            className="flex flex-col items-center justify-center py-1 text-[#168821] dark:text-teal-400 group"
+          >
+            <div
+              className={`w-11 h-11 rounded-full bg-[#168821] hover:bg-emerald-700 dark:bg-teal-600 dark:hover:bg-teal-500 text-white flex items-center justify-center shadow-lg -mt-5 mb-0.5 transition-transform ${
+                menuAcoesMobileAberto ? 'rotate-45 bg-red-600 hover:bg-red-700 dark:bg-red-600' : ''
+              }`}
+            >
+              <Plus className="w-6 h-6 transition-transform" />
+            </div>
+            <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300">
+              + Novo
+            </span>
+          </button>
+
+          {/* Menu Popup com opções de Nova Consulta / Visita / Paciente */}
+          {menuAcoesMobileAberto && (
+            <>
+              <div
+                className="fixed inset-0 bg-slate-950/40 z-40 backdrop-blur-xs"
+                onClick={() => setMenuAcoesMobileAberto(false)}
+              />
+              <div className="absolute bottom-16 w-56 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl p-2 z-50 space-y-1 animate-in fade-in slide-in-from-bottom-2 duration-150">
+                <p className="text-[10px] font-bold text-slate-400 uppercase px-3 py-1 tracking-wider">
+                  O que deseja registrar?
+                </p>
+
+                <button
+                  onClick={() => {
+                    setMenuAcoesMobileAberto(false);
+                    handleAbrirNovaPaciente();
+                  }}
+                  className="w-full px-3 py-2 text-left text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-emerald-50 dark:hover:bg-slate-700 rounded-xl flex items-center gap-2.5 transition-colors"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-emerald-100 text-[#168821] dark:bg-emerald-950 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="leading-tight">Nova Paciente</p>
+                    <p className="text-[10px] font-normal text-slate-500">Cadastro de gestante</p>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setMenuAcoesMobileAberto(false);
+                    handleAbrirNovoRegistro(undefined, 'visita');
+                  }}
+                  className="w-full px-3 py-2 text-left text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-xl flex items-center gap-2.5 transition-colors"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-blue-100 text-[#1351b4] dark:bg-blue-950 dark:text-blue-300 flex items-center justify-center shrink-0">
+                    <Home className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="leading-tight">Nova Visita ACS</p>
+                    <p className="text-[10px] font-normal text-slate-500">Visita domiciliar</p>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setMenuAcoesMobileAberto(false);
+                    handleAbrirNovoRegistro(undefined, 'consulta');
+                  }}
+                  className="w-full px-3 py-2 text-left text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-xl flex items-center gap-2.5 transition-colors"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                    <Stethoscope className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="leading-tight">Nova Consulta</p>
+                    <p className="text-[10px] font-normal text-slate-500">Médica / Enfermagem</p>
+                  </div>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
 
         <button
           onClick={() => navegarPara('c3')}

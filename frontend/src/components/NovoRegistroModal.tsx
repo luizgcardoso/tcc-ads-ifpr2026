@@ -49,6 +49,7 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
 
   const pacienteSelecionado = pacientes.find((p) => p.id === pacienteId);
   const isPuerpera = pacienteSelecionado?.status === 'PUERPERA';
+  const isGestante = pacienteSelecionado?.status === 'GESTANTE';
 
   useEffect(() => {
     if (isOpen) {
@@ -59,16 +60,17 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
     }
   }, [isOpen, initialPacienteId, initialTab, hoje]);
 
-  // Se a paciente for puérpera (ou mudar para puérpera), travar fase em PUERPERA
+  // Se a paciente for puérpera, travar em PUERPERA e bloquear parto. Se for gestante, travar em GESTANTE e bloquear puerpério.
   useEffect(() => {
     if (isPuerpera) {
       setFase('PUERPERA');
-      // Puérpera não pode registrar parto novamente
       if (tab === 'parto') {
         setTab('visita');
       }
+    } else if (isGestante) {
+      setFase('GESTANTE');
     }
-  }, [isPuerpera, tab]);
+  }, [isPuerpera, isGestante, tab]);
 
   useEffect(() => {
     let filtrados: Profissional[] = [];
@@ -352,24 +354,36 @@ export const NovoRegistroModal: React.FC<NovoRegistroModalProps> = ({
                     checked={fase === 'GESTANTE'}
                     onChange={() => !isPuerpera && setFase('GESTANTE')}
                   />
-                  <span>Gestação {isPuerpera && '(Bloqueado após parto)'}</span>
+                  <span className={isGestante ? 'font-semibold text-blue-700 dark:text-blue-300' : ''}>
+                    Gestação {isPuerpera && '(Bloqueado após parto)'}
+                  </span>
                 </label>
-                <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300">
+                <label
+                  className={`flex items-center gap-1.5 text-slate-700 dark:text-slate-300 ${
+                    isGestante ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
                   <input
                     type="radio"
                     name="fase"
                     value="PUERPERA"
+                    disabled={isGestante}
                     checked={fase === 'PUERPERA'}
-                    onChange={() => setFase('PUERPERA')}
+                    onChange={() => !isGestante && setFase('PUERPERA')}
                   />
-                  <span className="font-semibold text-purple-700 dark:text-purple-300">
-                    Puerpério
+                  <span className={isPuerpera ? 'font-semibold text-purple-700 dark:text-purple-300' : ''}>
+                    Puerpério {isGestante && '(Bloqueado para gestante)'}
                   </span>
                 </label>
               </div>
               {isPuerpera && (
                 <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1 font-medium">
-                  A paciente já concluiu a gestação e está em acompanhamento puerperal. Registros gestacionais estão desabilitados.
+                  A paciente já concluiu o parto e está no puerpério. Registros gestacionais estão bloqueados.
+                </p>
+              )}
+              {isGestante && (
+                <p className="text-[11px] text-blue-700 dark:text-blue-300 mt-1 font-medium">
+                  A paciente ainda está em gestação. Registros de puerpério são liberados após registrar o parto.
                 </p>
               )}
             </div>

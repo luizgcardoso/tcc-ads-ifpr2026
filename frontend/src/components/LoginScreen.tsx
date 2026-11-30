@@ -101,11 +101,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       <main className="flex-1 flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 sm:p-8 shadow-sm">
           <div className="mb-6">
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-              Acesso do Agente de Saúde (ACS)
+            <h1 className="text-xl font-bold text-slate-900 dark:text-white text-center">
+              Bem-vindo(a) ao Sistema Cegonha
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-              Entre com o CPF de um profissional ACS cadastrado para iniciar o atendimento.
+            Entre com o CPF de um profissional ACS cadastrado para iniciar o atendimento.
             </p>
           </div>
 
@@ -163,7 +163,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               {/* Seleção rápida de ACS cadastrado para facilitar no uso diário */}
               <div className="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-2">
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                  Acesso Rápido (ACS Cadastrados)
+                  Acesso Rápido
                 </p>
                 <div className="space-y-2 max-h-44 overflow-y-auto">
                   {acsDisponiveis.map((acs) => (

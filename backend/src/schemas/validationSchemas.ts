@@ -1,7 +1,7 @@
-import { z } from 'zod';
-import { FuncaoProfissional } from '../entities/Profissional';
-import { FaseAcompanhamento } from '../entities/Visita';
-import { SexoBebe } from '../entities/Bebe';
+import { z } from "zod";
+import { FuncaoProfissional } from "../entities/Profissional";
+import { FaseAcompanhamento } from "../entities/Visita";
+import { SexoBebe } from "../entities/Bebe";
 
 /**
  * Retorna a data de hoje no formato YYYY-MM-DD (horário local)
@@ -9,8 +9,8 @@ import { SexoBebe } from '../entities/Bebe';
 export function obterDataHojeYYYYMMDD(): string {
   const agora = new Date();
   const ano = agora.getFullYear();
-  const mes = String(agora.getMonth() + 1).padStart(2, '0');
-  const dia = String(agora.getDate()).padStart(2, '0');
+  const mes = String(agora.getMonth() + 1).padStart(2, "0");
+  const dia = String(agora.getDate()).padStart(2, "0");
   return `${ano}-${mes}-${dia}`;
 }
 
@@ -19,7 +19,7 @@ export function obterDataHojeYYYYMMDD(): string {
  */
 export function isDataValidaReal(dataStr: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dataStr)) return false;
-  const [ano, mes, dia] = dataStr.split('-').map(Number);
+  const [ano, mes, dia] = dataStr.split("-").map(Number);
   const data = new Date(ano, mes - 1, dia);
   return (
     data.getFullYear() === ano &&
@@ -38,41 +38,53 @@ export function isDataNaoFutura(dataStr: string): boolean {
 export const DataPassadaOuHojeSchema = (campoNome: string) =>
   z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `${campoNome} deve estar no formato YYYY-MM-DD.`)
-    .refine(isDataValidaReal, { message: `${campoNome} informada não é uma data válida.` })
+    .regex(
+      /^\d{4}-\d{2}-\d{2}$/,
+      `${campoNome} deve estar no formato YYYY-MM-DD.`,
+    )
+    .refine(isDataValidaReal, {
+      message: `${campoNome} informada não é uma data válida.`,
+    })
     .refine(isDataNaoFutura, {
       message: `${campoNome} não pode ser maior que a data atual.`,
     })
-    .refine((d) => d >= '1900-01-01', {
+    .refine((d) => d >= "1900-01-01", {
       message: `${campoNome} deve ser posterior a 1900.`,
     });
 
 /**
  * Retorna a data máxima de nascimento para quem tem no mínimo idadeMinimaAnos (ex: 18 anos)
  */
-export function obterDataMaximaParaIdadeMinima(idadeMinimaAnos: number): string {
+export function obterDataMaximaParaIdadeMinima(
+  idadeMinimaAnos: number,
+): string {
   const agora = new Date();
   const ano = agora.getFullYear() - idadeMinimaAnos;
-  const mes = String(agora.getMonth() + 1).padStart(2, '0');
-  const dia = String(agora.getDate()).padStart(2, '0');
+  const mes = String(agora.getMonth() + 1).padStart(2, "0");
+  const dia = String(agora.getDate()).padStart(2, "0");
   return `${ano}-${mes}-${dia}`;
 }
 
-export const DataNascimentoProfissionalSchema = (campoNome: string = 'Data de nascimento do profissional') =>
+export const DataNascimentoProfissionalSchema = (
+  campoNome: string = "Data de nascimento do profissional",
+) =>
   z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `${campoNome} deve estar no formato YYYY-MM-DD.`)
-    .refine(isDataValidaReal, { message: `${campoNome} informada não é uma data válida.` })
+    .regex(
+      /^\d{4}-\d{2}-\d{2}$/,
+      `${campoNome} deve estar no formato YYYY-MM-DD.`,
+    )
+    .refine(isDataValidaReal, {
+      message: `${campoNome} informada não é uma data válida.`,
+    })
     .refine(isDataNaoFutura, {
       message: `${campoNome} não pode ser maior que a data atual.`,
     })
-    .refine(
-      (dataStr) => dataStr <= obterDataMaximaParaIdadeMinima(18),
-      {
-        message: 'O profissional de saúde (ACS) deve ter no mínimo 18 anos de idade.',
-      }
-    )
-    .refine((d) => d >= '1900-01-01', {
+    .refine((dataStr) => dataStr <= obterDataMaximaParaIdadeMinima(18), {
+      message:
+        "O profissional de saúde (ACS) deve ter no mínimo 18 anos de idade.",
+    })
+    .refine((d) => d >= "1900-01-01", {
       message: `${campoNome} deve ser posterior a 1900.`,
     });
 
@@ -80,7 +92,7 @@ export const DataNascimentoProfissionalSchema = (campoNome: string = 'Data de na
  * Validador oficial de CPF (dígitos verificadores módulo 11)
  */
 export function validarCPF(cpf: string): boolean {
-  const limpo = cpf.replace(/\D/g, '');
+  const limpo = cpf.replace(/\D/g, "");
   if (limpo.length !== 11) return false;
   if (/^(\d)\1{10}$/.test(limpo)) return false;
 
@@ -104,43 +116,51 @@ export function validarCPF(cpf: string): boolean {
 export const CpfSchema = z
   .string()
   .refine(validarCPF, {
-    message: 'CPF inválido de acordo com o algoritmo de verificação.',
+    message: "CPF inválido.",
   })
-  .transform((v) => v.replace(/\D/g, ''));
+  .transform((v) => v.replace(/\D/g, ""));
 
 export const LoginAcsSchema = z.object({
   cpf: CpfSchema,
 });
 
 export const ProfissionalCreateSchema = z.object({
-  nome: z.string().trim().min(3, 'Nome deve ter no mínimo 3 caracteres'),
+  nome: z.string().trim().min(3, "Nome deve ter no mínimo 3 caracteres"),
   cpf: CpfSchema,
   funcao: z.nativeEnum(FuncaoProfissional),
-  dataNascimento: DataNascimentoProfissionalSchema('Data de nascimento').optional(),
+  dataNascimento:
+    DataNascimentoProfissionalSchema("Data de nascimento").optional(),
 });
 
 export const ProfissionalUpdateSchema = ProfissionalCreateSchema.partial();
 
 export const PacienteCreateSchema = z
   .object({
-    nome: z.string().trim().min(3, 'Nome deve ter no mínimo 3 caracteres'),
+    nome: z.string().trim().min(3, "Nome deve ter no mínimo 3 caracteres"),
     cpf: CpfSchema,
-    dataNascimento: DataPassadaOuHojeSchema('Data de nascimento'),
-    dum: DataPassadaOuHojeSchema('DUM (Data da Última Menstruação)'),
-    profissionalId: z.string().uuid('ID do profissional ACS inválido'),
+    dataNascimento: DataPassadaOuHojeSchema("Data de nascimento"),
+    dum: DataPassadaOuHojeSchema("DUM (Data da Última Menstruação)"),
+    profissionalId: z.string().uuid("ID do profissional ACS inválido"),
   })
   .refine((data) => data.dum >= data.dataNascimento, {
-    message: 'A DUM não pode ser anterior à data de nascimento da paciente.',
-    path: ['dum'],
+    message: "A DUM não pode ser anterior à data de nascimento da paciente.",
+    path: ["dum"],
   });
 
 export const PacienteUpdateSchema = z
   .object({
-    nome: z.string().trim().min(3, 'Nome deve ter no mínimo 3 caracteres').optional(),
+    nome: z
+      .string()
+      .trim()
+      .min(3, "Nome deve ter no mínimo 3 caracteres")
+      .optional(),
     cpf: CpfSchema.optional(),
-    dataNascimento: DataPassadaOuHojeSchema('Data de nascimento').optional(),
-    dum: DataPassadaOuHojeSchema('DUM (Data da Última Menstruação)').optional(),
-    profissionalId: z.string().uuid('ID do profissional ACS inválido').optional(),
+    dataNascimento: DataPassadaOuHojeSchema("Data de nascimento").optional(),
+    dum: DataPassadaOuHojeSchema("DUM (Data da Última Menstruação)").optional(),
+    profissionalId: z
+      .string()
+      .uuid("ID do profissional ACS inválido")
+      .optional(),
   })
   .refine(
     (data) => {
@@ -150,71 +170,74 @@ export const PacienteUpdateSchema = z
       return true;
     },
     {
-      message: 'A DUM não pode ser anterior à data de nascimento da paciente.',
-      path: ['dum'],
-    }
+      message: "A DUM não pode ser anterior à data de nascimento da paciente.",
+      path: ["dum"],
+    },
   );
 
 export const RegistroPartoSchema = z.object({
-  dataParto: DataPassadaOuHojeSchema('Data do parto'),
+  dataParto: DataPassadaOuHojeSchema("Data do parto"),
   bebe: z
     .object({
-      nome: z.string().trim().min(2, 'Nome do bebê obrigatório'),
+      nome: z.string().trim().min(2, "Nome do bebê obrigatório"),
       sexo: z.nativeEnum(SexoBebe),
       pesoNascimentoGramas: z
         .number()
         .int()
-        .min(300, 'Peso ao nascer deve ser no mínimo 300g')
-        .max(7000, 'Peso ao nascer deve ser no máximo 7000g'),
+        .min(300, "Peso ao nascer deve ser no mínimo 300g")
+        .max(7000, "Peso ao nascer deve ser no máximo 7000g"),
     })
     .optional(),
 });
 
 export const VisitaCreateSchema = z.object({
-  pacienteId: z.string().uuid('Paciente inválida'),
-  profissionalId: z.string().uuid('Profissional inválido'),
-  dataVisita: DataPassadaOuHojeSchema('Data da visita'),
+  pacienteId: z.string().uuid("Paciente inválida"),
+  profissionalId: z.string().uuid("Profissional inválido"),
+  dataVisita: DataPassadaOuHojeSchema("Data da visita"),
   fase: z.nativeEnum(FaseAcompanhamento),
   observacoes: z.string().optional(),
 });
 
 export const ConsultaCreateSchema = z.object({
-  pacienteId: z.string().uuid('Paciente inválida'),
-  profissionalId: z.string().uuid('Profissional inválido'),
-  dataConsulta: DataPassadaOuHojeSchema('Data da consulta'),
+  pacienteId: z.string().uuid("Paciente inválida"),
+  profissionalId: z.string().uuid("Profissional inválido"),
+  dataConsulta: DataPassadaOuHojeSchema("Data da consulta"),
   pressaoArterial: z
     .string()
-    .regex(/^\d{2,3}\/\d{2,3}$/, 'Formato de pressão arterial deve ser ex: 120/80')
+    .regex(
+      /^\d{2,3}\/\d{2,3}$/,
+      "Formato de pressão arterial deve ser ex: 120/80",
+    )
     .refine(
       (pa) => {
-        const [sis, dia] = pa.split('/').map(Number);
+        const [sis, dia] = pa.split("/").map(Number);
         return sis >= 50 && sis <= 260 && dia >= 30 && dia <= 160 && sis > dia;
       },
-      { message: 'Valores de pressão arterial inválidos (ex: 120/80).' }
+      { message: "Valores de pressão arterial inválidos (ex: 120/80)." },
     ),
   pesoKg: z
     .number()
-    .min(25, 'Peso mínimo válido é 25 kg')
-    .max(300, 'Peso máximo válido é 300 kg'),
+    .min(25, "Peso mínimo válido é 25 kg")
+    .max(300, "Peso máximo válido é 300 kg"),
   alturaCm: z
     .number()
     .int()
-    .min(100, 'Altura mínima válida é 100 cm')
-    .max(230, 'Altura máxima válida é 230 cm'),
+    .min(100, "Altura mínima válida é 100 cm")
+    .max(230, "Altura máxima válida é 230 cm"),
   fase: z.nativeEnum(FaseAcompanhamento),
   observacoes: z.string().optional(),
 });
 
 export const VacinacaoCreateSchema = z.object({
-  pacienteId: z.string().uuid('Paciente inválida'),
-  vacinaNomeTipo: z.string().trim().min(2, 'Nome da vacina obrigatório'),
-  dataAplicacao: DataPassadaOuHojeSchema('Data da aplicação'),
+  pacienteId: z.string().uuid("Paciente inválida"),
+  vacinaNomeTipo: z.string().trim().min(2, "Nome da vacina obrigatório"),
+  dataAplicacao: DataPassadaOuHojeSchema("Data da aplicação"),
   dose: z.number().int().min(1).max(10).default(1),
 });
 
 export const AvaliacaoOdontoCreateSchema = z.object({
-  pacienteId: z.string().uuid('Paciente inválida'),
-  profissionalId: z.string().uuid('Profissional inválido'),
-  dataAvaliacao: DataPassadaOuHojeSchema('Data da avaliação odontológica'),
+  pacienteId: z.string().uuid("Paciente inválida"),
+  profissionalId: z.string().uuid("Profissional inválido"),
+  dataAvaliacao: DataPassadaOuHojeSchema("Data da avaliação odontológica"),
   observacoes: z.string().optional(),
 });

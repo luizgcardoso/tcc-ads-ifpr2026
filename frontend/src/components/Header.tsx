@@ -91,13 +91,13 @@ export const Header: React.FC<HeaderProps> = ({
               className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg transition-all"
             >
               <Activity className="w-3.5 h-3.5" />
-              + Movimentação Clínica
+              Movimentação Clínica
             </button>
             <button
               onClick={onOpenNovaPaciente}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg shadow-sm transition-all"
             >
-              + Nova Gestante
+              Nova Gestante
             </button>
           </div>
         </div>

@@ -90,9 +90,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mt-0.5">
             Olá, {usuario?.nomeCompleto || 'Agente de Saúde'}
           </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            Confira suas visitas programadas para hoje, pendências e pacientes em risco.
-          </p>
+          
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -100,16 +98,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             onClick={onAbrirNovaPaciente}
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-[#1351b4] hover:bg-[#0c326f] text-white font-bold text-xs rounded-lg shadow-sm transition-colors"
           >
-            <UserPlus className="w-4 h-4" />
-            <span>+ Nova Paciente</span>
+            <UserPlus className="w-6 h-6" />
+            <span>Nova Paciente</span>
           </button>
 
           <button
             onClick={() => onAbrirNovoAgendamento(undefined, 'visita')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-[#168821] hover:bg-emerald-800 text-white font-bold text-xs rounded-lg shadow-sm transition-colors"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>+ Registrar Visita / Consulta</span>
+            <UserPlus className="w-4 h-4" />
+            <span>Registrar Visita / Consulta</span>
           </button>
         </div>
       </div>
