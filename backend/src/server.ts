@@ -44,7 +44,9 @@ export async function bootstrap() {
   try {
     console.log("🔄 Inicializando DataSource do Sistema Cegonha...");
     await AppDataSource.initialize();
-    console.log("✅ Banco de dados conectado com sucesso!");
+    console.log(
+      `✅ Banco de dados (${AppDataSource.options.type}: ${AppDataSource.options.database}) conectado com sucesso!`,
+    );
 
     // Se o banco estiver vazio, executar seed inicial
     const pacRepo = AppDataSource.getRepository(Paciente);

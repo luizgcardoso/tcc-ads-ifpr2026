@@ -21,14 +21,14 @@ export async function runSeed() {
   const vacRepo = AppDataSource.getRepository(Vacinacao);
   const odontoRepo = AppDataSource.getRepository(AvaliacaoOdontologica);
 
-  // Limpar tabelas existentes para garantir estado limpo e determinístico
-  await odontoRepo.clear();
-  await vacRepo.clear();
-  await consRepo.clear();
-  await visitaRepo.clear();
-  await bebeRepo.clear();
-  await pacRepo.clear();
-  await profRepo.clear();
+  // Limpar tabelas existentes na ordem filha -> pai (compatível com SQLite e PostgreSQL com FKs)
+  await odontoRepo.createQueryBuilder().delete().execute();
+  await vacRepo.createQueryBuilder().delete().execute();
+  await consRepo.createQueryBuilder().delete().execute();
+  await visitaRepo.createQueryBuilder().delete().execute();
+  await bebeRepo.createQueryBuilder().delete().execute();
+  await pacRepo.createQueryBuilder().delete().execute();
+  await profRepo.createQueryBuilder().delete().execute();
 
   console.log('🌱 Populando dados primários do Sistema Cegonha...');
 
